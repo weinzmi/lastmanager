@@ -1,0 +1,201 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Lastmanager einrichten",
+        "data": {
+          "grid_sensor": "Netzbezug (aktuelle Leistung, W oder kW)",
+          "invert": "Vorzeichen umkehren (Bezug ist negativ)",
+          "limit_kw": "Grenze für den 15-Minuten-Mittelwert",
+          "margin_kw": "Sicherheitsabstand zur Grenze"
+        }
+      },
+      "reconfigure": {
+        "title": "Lastmanager ändern",
+        "data": {
+          "grid_sensor": "Netzbezug (aktuelle Leistung, W oder kW)",
+          "invert": "Vorzeichen umkehren (Bezug ist negativ)",
+          "limit_kw": "Grenze für den 15-Minuten-Mittelwert",
+          "margin_kw": "Sicherheitsabstand zur Grenze"
+        }
+      }
+    },
+    "abort": {
+      "reconfigure_successful": "Gespeichert"
+    }
+  },
+  "config_subentries": {
+    "range": {
+      "entry_type": "Regelbarer Verbraucher",
+      "initiate_flow": {
+        "user": "Regelbaren Verbraucher hinzufügen",
+        "reconfigure": "Gerät ändern"
+      },
+      "step": {
+        "user": {
+          "title": "Regelbaren Verbraucher hinzufügen",
+          "data": {
+            "name": "Name",
+            "priority": "Priorität (kleine Zahl = wird zuerst reduziert)",
+            "off_option": "Nur bei select: Option für AUS",
+            "on_option": "Nur bei select: Option für EIN",
+            "amps_entity": "Ladestrom-Entität (Ampere)",
+            "min_a": "Minimalstrom",
+            "max_a": "Maximalstrom",
+            "step_a": "Schrittweite",
+            "phases": "Phasen",
+            "switch_entity": "Ein/Aus-Entität (optional, erlaubt ganz abschalten)",
+            "priority_off": "Priorität fürs ganz Abschalten (leer = wie oben)",
+            "power_sensor": "Leistungssensor (empfohlen)",
+            "min_off_s": "Mindestzeit ausgeschaltet"
+          }
+        },
+        "reconfigure": {
+          "title": "Gerät ändern",
+          "data": {
+            "name": "Name",
+            "priority": "Priorität (kleine Zahl = wird zuerst reduziert)",
+            "off_option": "Nur bei select: Option für AUS",
+            "on_option": "Nur bei select: Option für EIN",
+            "amps_entity": "Ladestrom-Entität (Ampere)",
+            "min_a": "Minimalstrom",
+            "max_a": "Maximalstrom",
+            "step_a": "Schrittweite",
+            "phases": "Phasen",
+            "switch_entity": "Ein/Aus-Entität (optional, erlaubt ganz abschalten)",
+            "priority_off": "Priorität fürs ganz Abschalten (leer = wie oben)",
+            "power_sensor": "Leistungssensor (empfohlen)",
+            "min_off_s": "Mindestzeit ausgeschaltet"
+          }
+        }
+      },
+      "error": {
+        "min_max": "Minimalstrom ist größer als Maximalstrom"
+      },
+      "abort": {
+        "reconfigure_successful": "Gespeichert"
+      }
+    },
+    "switch": {
+      "entry_type": "Ein/Aus-Verbraucher",
+      "initiate_flow": {
+        "user": "Ein/Aus-Verbraucher hinzufügen",
+        "reconfigure": "Gerät ändern"
+      },
+      "step": {
+        "user": {
+          "title": "Ein/Aus-Verbraucher hinzufügen",
+          "data": {
+            "name": "Name",
+            "priority": "Priorität (kleine Zahl = wird zuerst reduziert)",
+            "off_option": "Nur bei select: Option für AUS",
+            "on_option": "Nur bei select: Option für EIN",
+            "switch_entity": "Ein/Aus-Entität",
+            "nominal_w": "Typische Leistung",
+            "power_sensor": "Leistungssensor",
+            "min_off_s": "Mindestzeit ausgeschaltet"
+          }
+        },
+        "reconfigure": {
+          "title": "Gerät ändern",
+          "data": {
+            "name": "Name",
+            "priority": "Priorität (kleine Zahl = wird zuerst reduziert)",
+            "off_option": "Nur bei select: Option für AUS",
+            "on_option": "Nur bei select: Option für EIN",
+            "switch_entity": "Ein/Aus-Entität",
+            "nominal_w": "Typische Leistung",
+            "power_sensor": "Leistungssensor",
+            "min_off_s": "Mindestzeit ausgeschaltet"
+          }
+        }
+      },
+      "error": {
+        "min_max": "Minimalstrom ist größer als Maximalstrom"
+      },
+      "abort": {
+        "reconfigure_successful": "Gespeichert"
+      }
+    },
+    "appliance": {
+      "entry_type": "Haushaltsgerät (Startsperre)",
+      "initiate_flow": {
+        "user": "Haushaltsgerät hinzufügen",
+        "reconfigure": "Gerät ändern"
+      },
+      "step": {
+        "user": {
+          "title": "Haushaltsgerät hinzufügen",
+          "data": {
+            "name": "Name",
+            "priority": "Priorität (kleine Zahl = wird zuerst reduziert)",
+            "off_option": "Nur bei select: Option für AUS",
+            "on_option": "Nur bei select: Option für EIN",
+            "switch_entity": "Ein/Aus-Entität",
+            "nominal_w": "Typische Leistung",
+            "power_sensor": "Leistungssensor (Pflicht)",
+            "idle_w": "Im Leerlauf unter",
+            "idle_s": "Leerlauf mindestens, bevor gesperrt wird"
+          }
+        },
+        "reconfigure": {
+          "title": "Gerät ändern",
+          "data": {
+            "name": "Name",
+            "priority": "Priorität (kleine Zahl = wird zuerst reduziert)",
+            "off_option": "Nur bei select: Option für AUS",
+            "on_option": "Nur bei select: Option für EIN",
+            "switch_entity": "Ein/Aus-Entität",
+            "nominal_w": "Typische Leistung",
+            "power_sensor": "Leistungssensor (Pflicht)",
+            "idle_w": "Im Leerlauf unter",
+            "idle_s": "Leerlauf mindestens, bevor gesperrt wird"
+          }
+        }
+      },
+      "error": {
+        "min_max": "Minimalstrom ist größer als Maximalstrom"
+      },
+      "abort": {
+        "reconfigure_successful": "Gespeichert"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "forecast": {
+        "name": "Prognose Viertelstunde"
+      },
+      "allowed": {
+        "name": "Erlaubte Leistung"
+      },
+      "month_peak": {
+        "name": "Monatsspitze"
+      },
+      "status": {
+        "name": "Status",
+        "state": {
+          "start": "Startet",
+          "ok": "OK",
+          "begrenzt": "Geräte begrenzt",
+          "ueberlast": "Über Budget",
+          "keine_messung": "Keine Messung",
+          "aus": "Aus"
+        }
+      }
+    },
+    "switch": {
+      "enabled": {
+        "name": "Regelung aktiv"
+      },
+      "dry_run": {
+        "name": "Testmodus"
+      }
+    },
+    "number": {
+      "limit": {
+        "name": "Leistungsgrenze"
+      }
+    }
+  }
+}
