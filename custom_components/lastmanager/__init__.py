@@ -19,6 +19,25 @@ CARD_URL = "/lastmanager_static/lastmanager-card.js"
 CARD_KEY = "lastmanager_card_registered"
 
 
+async def _ensure_resource(hass: HomeAssistant, url: str) -> None:
+    try:
+        from homeassistant.components.lovelace.const import LOVELACE_DATA
+
+        data = hass.data.get(LOVELACE_DATA)
+        if data is None or data.resource_mode != "storage":
+            return  # YAML-Modus: Ressource bitte selbst eintragen (siehe README)
+        res = data.resources
+        await res._async_ensure_loaded()
+        for item in res.async_items():
+            if item["url"].split("?")[0] == CARD_URL:
+                if item["url"] != url:
+                    await res.async_update_item(item["id"], {"res_type": "module", "url": url})
+                return
+        await res.async_create_item({"res_type": "module", "url": url})
+    except Exception:
+        _LOGGER.debug("Ressource nicht automatisch eingetragen", exc_info=True)
+
+
 async def _register_card(hass: HomeAssistant) -> None:
     """Karte automatisch im Frontend bekannt machen (kein Ressourcen-Eintrag nötig)."""
     if hass.data.get(CARD_KEY) or getattr(hass, "http", None) is None:
@@ -39,6 +58,10 @@ async def _register_card(hass: HomeAssistant) -> None:
                 add_extra_js_url(hass_, url)
 
             async_when_setup(hass, "frontend", _later)
+        # Zusätzlich als Dashboard-Ressource eintragen: Diese wird vor den Karten
+        # geladen. Nur als Extra-Skript kann die Karte auf langsamen Geräten
+        # (Smartphone) zu spät kommen -> "Fehlerhafte Konfiguration".
+        async_when_setup(hass, "lovelace", lambda h, _c: _ensure_resource(h, url))
     except Exception:  # Karte ist optional, die Regelung darf nie daran scheitern
         _LOGGER.warning("Lastmanager-Karte konnte nicht registriert werden", exc_info=True)
 

@@ -73,7 +73,8 @@ const upIcon = { window: "cal", outage: "bolt", restore: "up", failsafe: "warn",
 
 const STYLE = `
 :host { display:block; }
-ha-card { padding:16px; overflow:hidden; }
+ha-card { padding:16px; overflow:hidden; height:auto; min-width:0; }
+.cols > div, .tiles, .tile, .row .x { min-width:0; }
 * { box-sizing:border-box; }
 .ok { --c: var(--success-color,#43a047); }
 .warn { --c: var(--warning-color,#fb8c00); }
@@ -96,7 +97,8 @@ h3 { font-size:12px; text-transform:uppercase; letter-spacing:.06em; color:var(-
   background:color-mix(in srgb, var(--c) 14%, transparent); color:var(--primary-text-color); border-left:4px solid var(--c); }
 .banner .ico { color:var(--c); }
 .cols { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
-@media (max-width:640px){ .cols { grid-template-columns:1fr; } }
+@media (max-width:640px){ .cols { grid-template-columns:1fr; } ha-card { padding:12px; } .tiles { grid-template-columns:repeat(auto-fill,minmax(130px,1fr)); } .row .x { overflow-wrap:anywhere; } }
+:host { contain:layout; }
 .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(110px,1fr)); gap:8px; margin-bottom:8px; }
 .kpi { padding:10px 12px; border-radius:12px; background:var(--secondary-background-color,rgba(127,127,127,.1)); }
 .cols .kpis { grid-template-columns:1fr; }
@@ -175,12 +177,14 @@ class LastmanagerCard extends HTMLElement {
   }
 
   getCardSize() {
-    return { cockpit: 9, timeline: 8, compact: 3 }[this._config?.layout] || 6;
+    const a = this._state?.attributes;
+    const n = Math.ceil((a?.devices?.length || 4) / 2);
+    return { cockpit: 12 + n, timeline: 10 + n, compact: 3 }[this._config?.layout] || 6;
   }
 
   getGridOptions() {
-    const rows = { cockpit: 9, timeline: 8, compact: 3 }[this._config?.layout] || 6;
-    return { columns: 12, min_columns: 6, rows };
+    // Keine feste Zeilenzahl: Die Höhe richtet sich nach dem Inhalt
+    return { columns: 12, min_columns: 4 };
   }
 
   set hass(hass) {
@@ -457,7 +461,14 @@ class LastmanagerCard extends HTMLElement {
     if (!this._hass) body = '<div class="empty">Lade …</div>';
     else if (!a || !a.devices)
       body = `<div class="empty">Keine Lastmanager-Daten gefunden. Prüfe, ob die Integration läuft und gib ggf. <code>entity:</code> an (Sensor „Dashboard-Daten“).</div>`;
-    else body = this[`_${this._config.layout}`](a);
+    else {
+      try {
+        body = this[`_${this._config.layout}`](a);
+      } catch (e) {
+        console.error("lastmanager-card", e);
+        body = `<div class="empty">Darstellungsfehler: ${esc(e.message)}</div>`;
+      }
+    }
     this.shadowRoot.innerHTML = `<style>${STYLE}</style><ha-card>${body}</ha-card>`;
     this._tick();
   }
