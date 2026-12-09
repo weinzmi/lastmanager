@@ -70,7 +70,7 @@ def is_charger_on(hass: HomeAssistant, cfg: dict) -> bool:
     if state is None or state.state in BAD:
         return False
     if entity.startswith("select."):
-        return state.state != cfg.get("ac_off_value", "off")
+        return state.state != (cfg.get("ac_off_value") or "off")
     return state.state == "on"
 
 

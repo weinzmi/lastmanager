@@ -3,32 +3,58 @@
     "step": {
       "user": {
         "title": "Lastmanager einrichten",
+        "description": "Der Lastmanager hält dein Haus im 15-Minuten-Mittel unter einer Leistungsgrenze, damit ab 2027 keine höheren Netzentgelte anfallen. Dazu drosselt oder schaltet er bei Bedarf Verbraucher nach einer Prioritätenliste ab.\n\n**Hier legst du fest:** woher der Netzbezug kommt, wie hoch die Grenze ist und (optional) wie ein Netzausfall erkannt wird.\n\n**Danach:** auf der Integrationsseite über „Hinzufügen“ Verbraucher und Batterie anlegen. Der Lastmanager startet im **Testmodus**: Er schaltet nichts, sondern protokolliert nur, was er tun würde.",
         "data": {
-          "grid_sensor": "Netzbezug (aktuelle Leistung, W oder kW)",
-          "invert": "Vorzeichen umkehren (Bezug ist negativ)",
-          "limit_kw": "Grenze für den 15-Minuten-Mittelwert",
-          "margin_kw": "Sicherheitsabstand zur Grenze",
-          "mode_entity": "Netzausfall erkennen: Betriebsmodus des Wechselrichters (leer = aus)",
-          "normal_value": "Wert bei vorhandenem Netz (alles andere = Netzausfall)",
-          "outage_delay_s": "Ausfall erst nach",
-          "restore_delay_s": "Netz muss wieder stabil sein für",
-          "stagger_s": "Abstand zwischen den Freigaben der Verbraucher",
-          "notify_service": "Benachrichtigung (z. B. notify.mobile_app_iphone), optional"
+          "grid_sensor": "Sensor: aktueller Netzbezug",
+          "invert": "Vorzeichen umkehren",
+          "limit_kw": "Leistungsgrenze (kW)",
+          "margin_kw": "Sicherheitsabstand (kW)",
+          "mode_entity": "Netzausfall erkennen: Betriebsmodus des Wechselrichters",
+          "normal_value": "Wert bei vorhandenem Netz",
+          "outage_delay_s": "Ausfall gilt nach (Sekunden)",
+          "restore_delay_s": "Netz muss wieder stabil sein für (Sekunden)",
+          "stagger_s": "Abstand zwischen den Freigaben (Sekunden)",
+          "notify_service": "Benachrichtigungsdienst (optional)"
+        },
+        "data_description": {
+          "grid_sensor": "Die Entität, die zeigt, wie viel Leistung du gerade aus dem Netz beziehst (Smartmeter, Wechselrichter oder Zähler), in W oder kW. Sie sollte sich alle paar Sekunden aktualisieren. Meldet sie 2 Minuten lang nichts, geht der Lastmanager auf Nummer sicher und drosselt die regelbaren Verbraucher.",
+          "invert": "Einschalten, wenn dein Sensor beim Netzbezug einen NEGATIVEN Wert zeigt. Der Lastmanager erwartet: Bezug aus dem Netz = positiv. Zum Prüfen einen großen Verbraucher einschalten: Der Wert muss dann steigen.",
+          "limit_kw": "Die Grenze für den 15-Minuten-Mittelwert, ab der es teurer wird. Ab 2027 in Österreich 10 kW. Du kannst sie auch niedriger setzen, zum Beispiel zum Testen, denn jedes kW Spitze kostet Geld.",
+          "margin_kw": "Der Lastmanager zielt auf „Grenze minus Sicherheitsabstand“ (10 − 0,5 = 9,5 kW), weil Messung und Schalten etwas Zeit brauchen. Größer = sicherer, aber es wird früher abgeschaltet.",
+          "mode_entity": "Optional. Die Entität, die zeigt, ob das Netz da ist, bei dir der Gerätemodus aus SolarAssistant (device_mode). Ohne sie ist die Netzausfall-Funktion aus.",
+          "normal_value": "Der Text, den die Entität bei normalem Netz zeigt, zum Beispiel Hybrid. Jeder andere Wert gilt als Netzausfall (Groß-/Kleinschreibung egal).",
+          "outage_delay_s": "So lange muss der Modus vom Normalwert abweichen, bevor ein Netzausfall angenommen wird. Verhindert Fehlalarme bei kurzem Umschalten. Standard: 10.",
+          "restore_delay_s": "So lange muss das Netz wieder da sein, bevor die abgeschalteten Verbraucher freigegeben werden. Standard: 300 (= 5 Minuten).",
+          "stagger_s": "Nach einem Ausfall werden die Verbraucher nacheinander eingeschaltet, nicht alle auf einmal, damit keine Lastspitze entsteht. Hier der Abstand dazwischen. Standard: 300 (= 5 Minuten).",
+          "notify_service": "Zum Beispiel notify.mobile_app_iphone_55. Bei Netzausfall und Wiederkehr bekommst du eine Nachricht aufs Handy. Leer lassen = keine Nachricht."
         }
       },
       "reconfigure": {
         "title": "Lastmanager ändern",
+        "description": "Hier änderst du die Grundeinstellungen. Geräte und Batterie bearbeitest du auf der Integrationsseite.",
         "data": {
-          "grid_sensor": "Netzbezug (aktuelle Leistung, W oder kW)",
-          "invert": "Vorzeichen umkehren (Bezug ist negativ)",
-          "limit_kw": "Grenze für den 15-Minuten-Mittelwert",
-          "margin_kw": "Sicherheitsabstand zur Grenze",
-          "mode_entity": "Netzausfall erkennen: Betriebsmodus des Wechselrichters (leer = aus)",
-          "normal_value": "Wert bei vorhandenem Netz (alles andere = Netzausfall)",
-          "outage_delay_s": "Ausfall erst nach",
-          "restore_delay_s": "Netz muss wieder stabil sein für",
-          "stagger_s": "Abstand zwischen den Freigaben der Verbraucher",
-          "notify_service": "Benachrichtigung (z. B. notify.mobile_app_iphone), optional"
+          "grid_sensor": "Sensor: aktueller Netzbezug",
+          "invert": "Vorzeichen umkehren",
+          "limit_kw": "Leistungsgrenze (kW)",
+          "margin_kw": "Sicherheitsabstand (kW)",
+          "mode_entity": "Netzausfall erkennen: Betriebsmodus des Wechselrichters",
+          "normal_value": "Wert bei vorhandenem Netz",
+          "outage_delay_s": "Ausfall gilt nach (Sekunden)",
+          "restore_delay_s": "Netz muss wieder stabil sein für (Sekunden)",
+          "stagger_s": "Abstand zwischen den Freigaben (Sekunden)",
+          "notify_service": "Benachrichtigungsdienst (optional)"
+        },
+        "data_description": {
+          "grid_sensor": "Die Entität, die zeigt, wie viel Leistung du gerade aus dem Netz beziehst (Smartmeter, Wechselrichter oder Zähler), in W oder kW. Sie sollte sich alle paar Sekunden aktualisieren. Meldet sie 2 Minuten lang nichts, geht der Lastmanager auf Nummer sicher und drosselt die regelbaren Verbraucher.",
+          "invert": "Einschalten, wenn dein Sensor beim Netzbezug einen NEGATIVEN Wert zeigt. Der Lastmanager erwartet: Bezug aus dem Netz = positiv. Zum Prüfen einen großen Verbraucher einschalten: Der Wert muss dann steigen.",
+          "limit_kw": "Die Grenze für den 15-Minuten-Mittelwert, ab der es teurer wird. Ab 2027 in Österreich 10 kW. Du kannst sie auch niedriger setzen, zum Beispiel zum Testen, denn jedes kW Spitze kostet Geld.",
+          "margin_kw": "Der Lastmanager zielt auf „Grenze minus Sicherheitsabstand“ (10 − 0,5 = 9,5 kW), weil Messung und Schalten etwas Zeit brauchen. Größer = sicherer, aber es wird früher abgeschaltet.",
+          "mode_entity": "Optional. Die Entität, die zeigt, ob das Netz da ist, bei dir der Gerätemodus aus SolarAssistant (device_mode). Ohne sie ist die Netzausfall-Funktion aus.",
+          "normal_value": "Der Text, den die Entität bei normalem Netz zeigt, zum Beispiel Hybrid. Jeder andere Wert gilt als Netzausfall (Groß-/Kleinschreibung egal).",
+          "outage_delay_s": "So lange muss der Modus vom Normalwert abweichen, bevor ein Netzausfall angenommen wird. Verhindert Fehlalarme bei kurzem Umschalten. Standard: 10.",
+          "restore_delay_s": "So lange muss das Netz wieder da sein, bevor die abgeschalteten Verbraucher freigegeben werden. Standard: 300 (= 5 Minuten).",
+          "stagger_s": "Nach einem Ausfall werden die Verbraucher nacheinander eingeschaltet, nicht alle auf einmal, damit keine Lastspitze entsteht. Hier der Abstand dazwischen. Standard: 300 (= 5 Minuten).",
+          "notify_service": "Zum Beispiel notify.mobile_app_iphone_55. Bei Netzausfall und Wiederkehr bekommst du eine Nachricht aufs Handy. Leer lassen = keine Nachricht."
         }
       }
     },
@@ -38,53 +64,87 @@
   },
   "config_subentries": {
     "range": {
-      "entry_type": "Regelbarer Verbraucher",
+      "entry_type": "Regelbarer Verbraucher (z. B. Wallbox)",
       "initiate_flow": {
         "user": "Regelbaren Verbraucher hinzufügen",
-        "reconfigure": "Gerät ändern"
+        "reconfigure": "Regelbaren Verbraucher ändern"
       },
       "step": {
         "user": {
           "title": "Regelbaren Verbraucher hinzufügen",
+          "description": "Für Verbraucher, deren Leistung du in Stufen einstellen kannst, zum Beispiel eine Wallbox mit einstellbarem Ladestrom.\n\n**So arbeitet der Lastmanager:** Wird die Grenze überschritten, senkt er zuerst den Strom Schritt für Schritt bis zum Minimum. Reicht das nicht, schaltet er das Gerät ganz aus (wenn du unten eine Ein/Aus-Entität wählst). Ist wieder Platz, geht es in umgekehrter Reihenfolge zurück: erst einschalten, dann Strom erhöhen.",
           "data": {
             "name": "Name",
-            "priority": "Priorität (kleine Zahl = wird zuerst reduziert)",
-            "off_option": "Nur bei select: Option für AUS",
-            "on_option": "Nur bei select: Option für EIN",
-            "amps_entity": "Ladestrom-Entität (Ampere)",
-            "min_a": "Minimalstrom",
-            "max_a": "Maximalstrom",
-            "step_a": "Schrittweite",
-            "phases": "Phasen",
-            "switch_entity": "Ein/Aus-Entität (optional, erlaubt ganz abschalten)",
-            "priority_off": "Priorität fürs ganz Abschalten (leer = wie oben)",
-            "power_sensor": "Leistungssensor (empfohlen)",
-            "min_off_s": "Mindestzeit ausgeschaltet",
-            "outage_off": "Bei Netzausfall abschalten"
+            "priority": "Priorität zum Drosseln",
+            "amps_entity": "Entität zum Einstellen des Ladestroms (Ampere)",
+            "min_a": "Minimalstrom (A)",
+            "max_a": "Maximalstrom (A)",
+            "step_a": "Schrittweite (A)",
+            "phases": "Phasen (einphasig oder dreiphasig)",
+            "power_sensor": "Leistungssensor (optional, empfohlen)",
+            "switch_entity": "Ein/Aus-Entität (optional)",
+            "priority_off": "Priorität zum ganz Abschalten (optional)",
+            "min_off_s": "Mindestzeit ausgeschaltet (Sekunden)",
+            "outage_off": "Bei Netzausfall abschalten",
+            "off_option": "Nur bei Auswahl-Entität: Text für AUS",
+            "on_option": "Nur bei Auswahl-Entität: Text für EIN"
+          },
+          "data_description": {
+            "name": "Frei wählbar, zum Beispiel „Wallbox Nissan“. Erscheint in Meldungen und im Protokoll.",
+            "priority": "Reihenfolge der Eingriffe: KLEINE Zahl = wird zuerst gedrosselt, große Zahl = bleibt am längsten unberührt. Beispiel: Wallbox 10, zweites Auto 20, Geschirrspüler 60. Die Zahlen sind nur eine Reihenfolge (1 bis 999), ihre Größe selbst ist egal.",
+            "amps_entity": "Die Entität, mit der du den Strom einstellst, zum Beispiel bei go-e die Zahl-Entität mit „amp“ im Namen. Es muss eine Zahl-Entität (number) oder Auswahl-Entität (select) mit Ampere-Werten sein.",
+            "min_a": "Der kleinste Strom, auf den gedrosselt wird, meist 6 A. Darunter lädt ein Auto nicht mehr. Reicht auch das Minimum nicht, wird ganz abgeschaltet (falls unten eine Ein/Aus-Entität gewählt ist).",
+            "max_a": "Der Strom, mit dem das Gerät normal läuft, zum Beispiel 16 A. Beim Wiederhochfahren geht der Lastmanager nie darüber.",
+            "step_a": "In welchen Schritten der Strom geändert wird. 1 = fein, größer = weniger Schaltvorgänge.",
+            "phases": "Mit wie vielen Phasen lädt das Auto? Daraus wird die Leistung berechnet: 1 A entspricht 230 W (1 Phase) bzw. 690 W (3 Phasen). Stimmt der Wert nicht, rechnet der Lastmanager falsch.",
+            "power_sensor": "Entität mit der tatsächlichen Leistung in W. Ohne sie wird aus Strom und Phasen gerechnet. Mit Sensor ist der Lastmanager genauer, zum Beispiel wenn das Auto weniger zieht als erlaubt.",
+            "switch_entity": "Wenn angegeben, darf der Lastmanager das Gerät nach dem Drosseln auf Minimum auch ganz ausschalten (und bei Netzausfall). Ohne sie wird nur gedrosselt. Schalter oder Auswahl-Entität, bei go-e die Entität mit „frc“ im Namen.",
+            "priority_off": "Ab welcher Priorität das Gerät ganz ausgeschaltet wird. Leer = wie oben. Beispiel: Drosseln bei 10, ganz abschalten erst bei 30. Dann werden vorher andere Geräte mit Priorität 20 abgeschaltet. Muss größer oder gleich der Priorität oben sein.",
+            "min_off_s": "Nach dem Abschalten wird frühestens nach dieser Zeit wieder eingeschaltet. Schont Auto und Schaltgerät vor ständigem Ein/Aus. Standard: 300 (= 5 Minuten).",
+            "outage_off": "Fällt das Netz aus, versorgt die Batterie das ganze Haus. Mit „Ein“ wird dieser Verbraucher dann abgeschaltet, damit er die Batterie nicht leersaugt. Kehrt das Netz zurück, wird er automatisch wieder eingeschaltet (nacheinander, nach Priorität). Empfehlung: EIN bei E-Autos und anderen großen Verbrauchern, AUS bei allem, was auch bei Stromausfall laufen soll. Wirkt nur, wenn in den Grundeinstellungen die Netzausfall-Erkennung eingerichtet ist.",
+            "off_option": "Nur ausfüllen, wenn die Ein/Aus-Entität eine Auswahl (select) ist, zum Beispiel bei der go-e Wallbox die Entität mit „frc“ im Namen. Hier genau den Text, der „nicht laden“ bedeutet, zum Beispiel dont_charge. Bei einem normalen Schalter wird das Feld ignoriert.",
+            "on_option": "Wie oben, aber der Text, der „laden erlaubt“ bedeutet, bei go-e zum Beispiel neutral. Bei einem normalen Schalter wird das Feld ignoriert."
           }
         },
         "reconfigure": {
-          "title": "Gerät ändern",
+          "title": "Regelbaren Verbraucher ändern",
+          "description": "Für Verbraucher, deren Leistung du in Stufen einstellen kannst, zum Beispiel eine Wallbox mit einstellbarem Ladestrom.\n\n**So arbeitet der Lastmanager:** Wird die Grenze überschritten, senkt er zuerst den Strom Schritt für Schritt bis zum Minimum. Reicht das nicht, schaltet er das Gerät ganz aus (wenn du unten eine Ein/Aus-Entität wählst). Ist wieder Platz, geht es in umgekehrter Reihenfolge zurück: erst einschalten, dann Strom erhöhen.",
           "data": {
             "name": "Name",
-            "priority": "Priorität (kleine Zahl = wird zuerst reduziert)",
-            "off_option": "Nur bei select: Option für AUS",
-            "on_option": "Nur bei select: Option für EIN",
-            "amps_entity": "Ladestrom-Entität (Ampere)",
-            "min_a": "Minimalstrom",
-            "max_a": "Maximalstrom",
-            "step_a": "Schrittweite",
-            "phases": "Phasen",
-            "switch_entity": "Ein/Aus-Entität (optional, erlaubt ganz abschalten)",
-            "priority_off": "Priorität fürs ganz Abschalten (leer = wie oben)",
-            "power_sensor": "Leistungssensor (empfohlen)",
-            "min_off_s": "Mindestzeit ausgeschaltet",
-            "outage_off": "Bei Netzausfall abschalten"
+            "priority": "Priorität zum Drosseln",
+            "amps_entity": "Entität zum Einstellen des Ladestroms (Ampere)",
+            "min_a": "Minimalstrom (A)",
+            "max_a": "Maximalstrom (A)",
+            "step_a": "Schrittweite (A)",
+            "phases": "Phasen (einphasig oder dreiphasig)",
+            "power_sensor": "Leistungssensor (optional, empfohlen)",
+            "switch_entity": "Ein/Aus-Entität (optional)",
+            "priority_off": "Priorität zum ganz Abschalten (optional)",
+            "min_off_s": "Mindestzeit ausgeschaltet (Sekunden)",
+            "outage_off": "Bei Netzausfall abschalten",
+            "off_option": "Nur bei Auswahl-Entität: Text für AUS",
+            "on_option": "Nur bei Auswahl-Entität: Text für EIN"
+          },
+          "data_description": {
+            "name": "Frei wählbar, zum Beispiel „Wallbox Nissan“. Erscheint in Meldungen und im Protokoll.",
+            "priority": "Reihenfolge der Eingriffe: KLEINE Zahl = wird zuerst gedrosselt, große Zahl = bleibt am längsten unberührt. Beispiel: Wallbox 10, zweites Auto 20, Geschirrspüler 60. Die Zahlen sind nur eine Reihenfolge (1 bis 999), ihre Größe selbst ist egal.",
+            "amps_entity": "Die Entität, mit der du den Strom einstellst, zum Beispiel bei go-e die Zahl-Entität mit „amp“ im Namen. Es muss eine Zahl-Entität (number) oder Auswahl-Entität (select) mit Ampere-Werten sein.",
+            "min_a": "Der kleinste Strom, auf den gedrosselt wird, meist 6 A. Darunter lädt ein Auto nicht mehr. Reicht auch das Minimum nicht, wird ganz abgeschaltet (falls unten eine Ein/Aus-Entität gewählt ist).",
+            "max_a": "Der Strom, mit dem das Gerät normal läuft, zum Beispiel 16 A. Beim Wiederhochfahren geht der Lastmanager nie darüber.",
+            "step_a": "In welchen Schritten der Strom geändert wird. 1 = fein, größer = weniger Schaltvorgänge.",
+            "phases": "Mit wie vielen Phasen lädt das Auto? Daraus wird die Leistung berechnet: 1 A entspricht 230 W (1 Phase) bzw. 690 W (3 Phasen). Stimmt der Wert nicht, rechnet der Lastmanager falsch.",
+            "power_sensor": "Entität mit der tatsächlichen Leistung in W. Ohne sie wird aus Strom und Phasen gerechnet. Mit Sensor ist der Lastmanager genauer, zum Beispiel wenn das Auto weniger zieht als erlaubt.",
+            "switch_entity": "Wenn angegeben, darf der Lastmanager das Gerät nach dem Drosseln auf Minimum auch ganz ausschalten (und bei Netzausfall). Ohne sie wird nur gedrosselt. Schalter oder Auswahl-Entität, bei go-e die Entität mit „frc“ im Namen.",
+            "priority_off": "Ab welcher Priorität das Gerät ganz ausgeschaltet wird. Leer = wie oben. Beispiel: Drosseln bei 10, ganz abschalten erst bei 30. Dann werden vorher andere Geräte mit Priorität 20 abgeschaltet. Muss größer oder gleich der Priorität oben sein.",
+            "min_off_s": "Nach dem Abschalten wird frühestens nach dieser Zeit wieder eingeschaltet. Schont Auto und Schaltgerät vor ständigem Ein/Aus. Standard: 300 (= 5 Minuten).",
+            "outage_off": "Fällt das Netz aus, versorgt die Batterie das ganze Haus. Mit „Ein“ wird dieser Verbraucher dann abgeschaltet, damit er die Batterie nicht leersaugt. Kehrt das Netz zurück, wird er automatisch wieder eingeschaltet (nacheinander, nach Priorität). Empfehlung: EIN bei E-Autos und anderen großen Verbrauchern, AUS bei allem, was auch bei Stromausfall laufen soll. Wirkt nur, wenn in den Grundeinstellungen die Netzausfall-Erkennung eingerichtet ist.",
+            "off_option": "Nur ausfüllen, wenn die Ein/Aus-Entität eine Auswahl (select) ist, zum Beispiel bei der go-e Wallbox die Entität mit „frc“ im Namen. Hier genau den Text, der „nicht laden“ bedeutet, zum Beispiel dont_charge. Bei einem normalen Schalter wird das Feld ignoriert.",
+            "on_option": "Wie oben, aber der Text, der „laden erlaubt“ bedeutet, bei go-e zum Beispiel neutral. Bei einem normalen Schalter wird das Feld ignoriert."
           }
         }
       },
       "error": {
-        "min_max": "Minimalstrom ist größer als Maximalstrom"
+        "min_max": "Der Minimalstrom ist größer als der Maximalstrom."
       },
       "abort": {
         "reconfigure_successful": "Gespeichert"
@@ -94,159 +154,257 @@
       "entry_type": "Ein/Aus-Verbraucher",
       "initiate_flow": {
         "user": "Ein/Aus-Verbraucher hinzufügen",
-        "reconfigure": "Gerät ändern"
+        "reconfigure": "Ein/Aus-Verbraucher ändern"
       },
       "step": {
         "user": {
           "title": "Ein/Aus-Verbraucher hinzufügen",
+          "description": "Für Verbraucher, die nur an oder aus sind, zum Beispiel ein zweites E-Auto über einen Schalter oder ein Heizstab.\n\n**So arbeitet der Lastmanager:** Wird die Grenze überschritten, schaltet er das Gerät aus. Eingeschaltet wird es erst wieder, wenn genug Leistung frei ist.",
           "data": {
             "name": "Name",
-            "priority": "Priorität (kleine Zahl = wird zuerst reduziert)",
-            "off_option": "Nur bei select: Option für AUS",
-            "on_option": "Nur bei select: Option für EIN",
+            "priority": "Priorität zum Abschalten",
             "switch_entity": "Ein/Aus-Entität",
-            "nominal_w": "Typische Leistung",
-            "power_sensor": "Leistungssensor",
-            "min_off_s": "Mindestzeit ausgeschaltet",
-            "outage_off": "Bei Netzausfall abschalten"
+            "nominal_w": "Typische Leistung (W)",
+            "power_sensor": "Leistungssensor (optional)",
+            "min_off_s": "Mindestzeit ausgeschaltet (Sekunden)",
+            "outage_off": "Bei Netzausfall abschalten",
+            "off_option": "Nur bei Auswahl-Entität: Text für AUS",
+            "on_option": "Nur bei Auswahl-Entität: Text für EIN"
+          },
+          "data_description": {
+            "name": "Frei wählbar, zum Beispiel „Wallbox Nissan“. Erscheint in Meldungen und im Protokoll.",
+            "priority": "Reihenfolge der Eingriffe: KLEINE Zahl = wird zuerst abgeschaltet, große Zahl = zuletzt. Die Zahlen sind nur eine Reihenfolge (1 bis 999), ihre Größe selbst ist egal.",
+            "switch_entity": "Die Entität, die den Verbraucher ein- und ausschaltet (Schalter, input_boolean oder Auswahl-Entität).",
+            "nominal_w": "Wie viel Leistung der Verbraucher aufnimmt, wenn er läuft, zum Beispiel 2300 W für 10 A einphasig. Damit entscheidet der Lastmanager, ob nach dem Abschalten wieder genug Platz zum Einschalten ist. Lieber etwas zu hoch als zu niedrig.",
+            "power_sensor": "Entität mit der tatsächlichen Leistung in W. Ohne Sensor wird die typische Leistung angenommen.",
+            "min_off_s": "Nach dem Abschalten wird frühestens nach dieser Zeit wieder eingeschaltet. Schont Auto und Schaltgerät vor ständigem Ein/Aus. Standard: 300 (= 5 Minuten).",
+            "outage_off": "Fällt das Netz aus, versorgt die Batterie das ganze Haus. Mit „Ein“ wird dieser Verbraucher dann abgeschaltet, damit er die Batterie nicht leersaugt. Kehrt das Netz zurück, wird er automatisch wieder eingeschaltet (nacheinander, nach Priorität). Empfehlung: EIN bei E-Autos und anderen großen Verbrauchern, AUS bei allem, was auch bei Stromausfall laufen soll. Wirkt nur, wenn in den Grundeinstellungen die Netzausfall-Erkennung eingerichtet ist.",
+            "off_option": "Nur ausfüllen, wenn die Ein/Aus-Entität eine Auswahl (select) ist, zum Beispiel bei der go-e Wallbox die Entität mit „frc“ im Namen. Hier genau den Text, der „nicht laden“ bedeutet, zum Beispiel dont_charge. Bei einem normalen Schalter wird das Feld ignoriert.",
+            "on_option": "Wie oben, aber der Text, der „laden erlaubt“ bedeutet, bei go-e zum Beispiel neutral. Bei einem normalen Schalter wird das Feld ignoriert."
           }
         },
         "reconfigure": {
-          "title": "Gerät ändern",
+          "title": "Ein/Aus-Verbraucher ändern",
+          "description": "Für Verbraucher, die nur an oder aus sind, zum Beispiel ein zweites E-Auto über einen Schalter oder ein Heizstab.\n\n**So arbeitet der Lastmanager:** Wird die Grenze überschritten, schaltet er das Gerät aus. Eingeschaltet wird es erst wieder, wenn genug Leistung frei ist.",
           "data": {
             "name": "Name",
-            "priority": "Priorität (kleine Zahl = wird zuerst reduziert)",
-            "off_option": "Nur bei select: Option für AUS",
-            "on_option": "Nur bei select: Option für EIN",
+            "priority": "Priorität zum Abschalten",
             "switch_entity": "Ein/Aus-Entität",
-            "nominal_w": "Typische Leistung",
-            "power_sensor": "Leistungssensor",
-            "min_off_s": "Mindestzeit ausgeschaltet",
-            "outage_off": "Bei Netzausfall abschalten"
+            "nominal_w": "Typische Leistung (W)",
+            "power_sensor": "Leistungssensor (optional)",
+            "min_off_s": "Mindestzeit ausgeschaltet (Sekunden)",
+            "outage_off": "Bei Netzausfall abschalten",
+            "off_option": "Nur bei Auswahl-Entität: Text für AUS",
+            "on_option": "Nur bei Auswahl-Entität: Text für EIN"
+          },
+          "data_description": {
+            "name": "Frei wählbar, zum Beispiel „Wallbox Nissan“. Erscheint in Meldungen und im Protokoll.",
+            "priority": "Reihenfolge der Eingriffe: KLEINE Zahl = wird zuerst abgeschaltet, große Zahl = zuletzt. Die Zahlen sind nur eine Reihenfolge (1 bis 999), ihre Größe selbst ist egal.",
+            "switch_entity": "Die Entität, die den Verbraucher ein- und ausschaltet (Schalter, input_boolean oder Auswahl-Entität).",
+            "nominal_w": "Wie viel Leistung der Verbraucher aufnimmt, wenn er läuft, zum Beispiel 2300 W für 10 A einphasig. Damit entscheidet der Lastmanager, ob nach dem Abschalten wieder genug Platz zum Einschalten ist. Lieber etwas zu hoch als zu niedrig.",
+            "power_sensor": "Entität mit der tatsächlichen Leistung in W. Ohne Sensor wird die typische Leistung angenommen.",
+            "min_off_s": "Nach dem Abschalten wird frühestens nach dieser Zeit wieder eingeschaltet. Schont Auto und Schaltgerät vor ständigem Ein/Aus. Standard: 300 (= 5 Minuten).",
+            "outage_off": "Fällt das Netz aus, versorgt die Batterie das ganze Haus. Mit „Ein“ wird dieser Verbraucher dann abgeschaltet, damit er die Batterie nicht leersaugt. Kehrt das Netz zurück, wird er automatisch wieder eingeschaltet (nacheinander, nach Priorität). Empfehlung: EIN bei E-Autos und anderen großen Verbrauchern, AUS bei allem, was auch bei Stromausfall laufen soll. Wirkt nur, wenn in den Grundeinstellungen die Netzausfall-Erkennung eingerichtet ist.",
+            "off_option": "Nur ausfüllen, wenn die Ein/Aus-Entität eine Auswahl (select) ist, zum Beispiel bei der go-e Wallbox die Entität mit „frc“ im Namen. Hier genau den Text, der „nicht laden“ bedeutet, zum Beispiel dont_charge. Bei einem normalen Schalter wird das Feld ignoriert.",
+            "on_option": "Wie oben, aber der Text, der „laden erlaubt“ bedeutet, bei go-e zum Beispiel neutral. Bei einem normalen Schalter wird das Feld ignoriert."
           }
         }
       },
       "error": {
-        "min_max": "Minimalstrom ist größer als Maximalstrom"
+        "min_max": "Der Minimalstrom ist größer als der Maximalstrom."
       },
       "abort": {
         "reconfigure_successful": "Gespeichert"
       }
     },
     "appliance": {
-      "entry_type": "Haushaltsgerät (Startsperre)",
+      "entry_type": "Haushaltsgerät mit Startsperre",
       "initiate_flow": {
         "user": "Haushaltsgerät hinzufügen",
-        "reconfigure": "Gerät ändern"
+        "reconfigure": "Haushaltsgerät ändern"
       },
       "step": {
         "user": {
           "title": "Haushaltsgerät hinzufügen",
+          "description": "Für Geräte wie Geschirrspüler, Waschmaschine oder Trockner an einer schaltbaren Steckdose.\n\n**Ein laufendes Gerät wird nie abgeschaltet**, das könnte es beschädigen. Stattdessen wird die Steckdose **gesperrt, solange das Gerät nicht läuft und ein Start das Limit sprengen würde**. Wird wieder Leistung frei, schaltet der Lastmanager die Steckdose wieder ein, und du kannst das Gerät starten.\n\n**Bei Netzausfall** werden solche Geräte nicht abgeschaltet, eine bestehende Sperre wird sogar aufgehoben (mit dem Stromnetz-Limit hat ein Ausfall nichts zu tun). Darum gibt es hier keine Einstellung „Bei Netzausfall abschalten“.",
           "data": {
             "name": "Name",
-            "priority": "Priorität (kleine Zahl = wird zuerst reduziert)",
-            "off_option": "Nur bei select: Option für AUS",
-            "on_option": "Nur bei select: Option für EIN",
-            "switch_entity": "Ein/Aus-Entität",
-            "nominal_w": "Typische Leistung",
-            "power_sensor": "Leistungssensor (Pflicht)",
-            "idle_w": "Im Leerlauf unter",
-            "idle_s": "Leerlauf mindestens, bevor gesperrt wird"
+            "priority": "Priorität",
+            "switch_entity": "Schaltbare Steckdose",
+            "power_sensor": "Leistungssensor der Steckdose (Pflicht)",
+            "nominal_w": "Typische Leistung im Betrieb (W)",
+            "idle_w": "Leerlauf unter (W)",
+            "idle_s": "Leerlauf mindestens (Sekunden)",
+            "off_option": "Nur bei Auswahl-Entität: Text für AUS",
+            "on_option": "Nur bei Auswahl-Entität: Text für EIN"
+          },
+          "data_description": {
+            "name": "Frei wählbar, zum Beispiel „Wallbox Nissan“. Erscheint in Meldungen und im Protokoll.",
+            "priority": "Ein Haushaltsgerät wird nur gesperrt, wenn das Limit selbst dann gerissen würde, wenn alle Verbraucher mit KLEINERER Zahl schon abgeschaltet wären. Mit 60 (höher als die Autos) werden also zuerst die Autos geopfert. Die Zahlen sind nur eine Reihenfolge (1 bis 999), ihre Größe selbst ist egal.",
+            "switch_entity": "Die Entität der Steckdose, an der das Gerät hängt (zum Beispiel Tasmota-Steckdose).",
+            "power_sensor": "Wird gebraucht, um zu erkennen, ob das Gerät gerade läuft. Ohne gültigen Messwert wird nie gesperrt.",
+            "nominal_w": "Wie viel das Gerät beim Laufen braucht, zum Beispiel 2000 W beim Geschirrspüler. Damit rechnet der Lastmanager, ob ein Start noch ins Limit passt.",
+            "idle_w": "Zieht das Gerät weniger als diesen Wert, gilt es als „läuft nicht“. 5 W passt für die meisten Geräte im Standby.",
+            "idle_s": "So lange muss das Gerät im Leerlauf sein, bevor die Steckdose gesperrt werden darf. Verhindert, dass ein Gerät mitten im Programm gesperrt wird, wenn es kurz pausiert. Standard: 600 (= 10 Minuten).",
+            "off_option": "Nur ausfüllen, wenn die Ein/Aus-Entität eine Auswahl (select) ist, zum Beispiel bei der go-e Wallbox die Entität mit „frc“ im Namen. Hier genau den Text, der „nicht laden“ bedeutet, zum Beispiel dont_charge. Bei einem normalen Schalter wird das Feld ignoriert.",
+            "on_option": "Wie oben, aber der Text, der „laden erlaubt“ bedeutet, bei go-e zum Beispiel neutral. Bei einem normalen Schalter wird das Feld ignoriert."
           }
         },
         "reconfigure": {
-          "title": "Gerät ändern",
+          "title": "Haushaltsgerät ändern",
+          "description": "Für Geräte wie Geschirrspüler, Waschmaschine oder Trockner an einer schaltbaren Steckdose.\n\n**Ein laufendes Gerät wird nie abgeschaltet**, das könnte es beschädigen. Stattdessen wird die Steckdose **gesperrt, solange das Gerät nicht läuft und ein Start das Limit sprengen würde**. Wird wieder Leistung frei, schaltet der Lastmanager die Steckdose wieder ein, und du kannst das Gerät starten.\n\n**Bei Netzausfall** werden solche Geräte nicht abgeschaltet, eine bestehende Sperre wird sogar aufgehoben (mit dem Stromnetz-Limit hat ein Ausfall nichts zu tun). Darum gibt es hier keine Einstellung „Bei Netzausfall abschalten“.",
           "data": {
             "name": "Name",
-            "priority": "Priorität (kleine Zahl = wird zuerst reduziert)",
-            "off_option": "Nur bei select: Option für AUS",
-            "on_option": "Nur bei select: Option für EIN",
-            "switch_entity": "Ein/Aus-Entität",
-            "nominal_w": "Typische Leistung",
-            "power_sensor": "Leistungssensor (Pflicht)",
-            "idle_w": "Im Leerlauf unter",
-            "idle_s": "Leerlauf mindestens, bevor gesperrt wird"
+            "priority": "Priorität",
+            "switch_entity": "Schaltbare Steckdose",
+            "power_sensor": "Leistungssensor der Steckdose (Pflicht)",
+            "nominal_w": "Typische Leistung im Betrieb (W)",
+            "idle_w": "Leerlauf unter (W)",
+            "idle_s": "Leerlauf mindestens (Sekunden)",
+            "off_option": "Nur bei Auswahl-Entität: Text für AUS",
+            "on_option": "Nur bei Auswahl-Entität: Text für EIN"
+          },
+          "data_description": {
+            "name": "Frei wählbar, zum Beispiel „Wallbox Nissan“. Erscheint in Meldungen und im Protokoll.",
+            "priority": "Ein Haushaltsgerät wird nur gesperrt, wenn das Limit selbst dann gerissen würde, wenn alle Verbraucher mit KLEINERER Zahl schon abgeschaltet wären. Mit 60 (höher als die Autos) werden also zuerst die Autos geopfert. Die Zahlen sind nur eine Reihenfolge (1 bis 999), ihre Größe selbst ist egal.",
+            "switch_entity": "Die Entität der Steckdose, an der das Gerät hängt (zum Beispiel Tasmota-Steckdose).",
+            "power_sensor": "Wird gebraucht, um zu erkennen, ob das Gerät gerade läuft. Ohne gültigen Messwert wird nie gesperrt.",
+            "nominal_w": "Wie viel das Gerät beim Laufen braucht, zum Beispiel 2000 W beim Geschirrspüler. Damit rechnet der Lastmanager, ob ein Start noch ins Limit passt.",
+            "idle_w": "Zieht das Gerät weniger als diesen Wert, gilt es als „läuft nicht“. 5 W passt für die meisten Geräte im Standby.",
+            "idle_s": "So lange muss das Gerät im Leerlauf sein, bevor die Steckdose gesperrt werden darf. Verhindert, dass ein Gerät mitten im Programm gesperrt wird, wenn es kurz pausiert. Standard: 600 (= 10 Minuten).",
+            "off_option": "Nur ausfüllen, wenn die Ein/Aus-Entität eine Auswahl (select) ist, zum Beispiel bei der go-e Wallbox die Entität mit „frc“ im Namen. Hier genau den Text, der „nicht laden“ bedeutet, zum Beispiel dont_charge. Bei einem normalen Schalter wird das Feld ignoriert.",
+            "on_option": "Wie oben, aber der Text, der „laden erlaubt“ bedeutet, bei go-e zum Beispiel neutral. Bei einem normalen Schalter wird das Feld ignoriert."
           }
         }
       },
       "error": {
-        "min_max": "Minimalstrom ist größer als Maximalstrom"
+        "min_max": "Der Minimalstrom ist größer als der Maximalstrom."
       },
       "abort": {
         "reconfigure_successful": "Gespeichert"
       }
     },
     "battery": {
-      "entry_type": "Batteriespeicher",
+      "entry_type": "Batteriespeicher (Peak Shaving)",
       "initiate_flow": {
         "user": "Batteriespeicher hinzufügen",
-        "reconfigure": "Batterie ändern"
+        "reconfigure": "Batteriespeicher ändern"
       },
       "step": {
         "user": {
-          "title": "Batteriespeicher",
+          "title": "Batteriespeicher hinzufügen (Schritt 1 von 2)",
+          "description": "Der Batteriespeicher kann Spitzen abfangen, bevor Verbraucher abgeschaltet werden müssen. Aktiv wird er erst, wenn du auf der Integrationsseite den Schalter **„Batterie nutzen“** einschaltest. Es kann nur ein Batteriespeicher eingerichtet werden.\n\n**Schritt 1 von 2:** Messwerte und Grenzen des Speichers. **Schritt 2:** welche Einstellungen am Wechselrichter für die Entladung nötig sind.",
           "data": {
             "name": "Name",
-            "priority": "Priorität Entladen (kleinere Zahlen werden VOR der Batterie reduziert)",
-            "priority_charge": "Priorität Netzladen stoppen",
-            "soc_entity": "Batterie SoC",
-            "power_sensor": "Batterieleistung",
-            "invert_power": "Vorzeichen umkehren (Entladen ist negativ)",
-            "current_entity": "Max. Entladestrom (Entität)",
-            "min_soc": "Mindest-SoC",
-            "capacity_kwh": "Kapazität",
-            "max_power_w": "Maximale Entladeleistung",
-            "max_a": "Maximaler Dauer-Entladestrom (Zellen/BMS)",
-            "volt": "Nennspannung der Batterie",
-            "step_a": "Schrittweite Strom",
-            "min_on_s": "Mindestdauer im Entlademodus"
+            "soc_entity": "Entität: Ladestand der Batterie (SoC, in %)",
+            "power_sensor": "Entität: Batterieleistung",
+            "invert_power": "Vorzeichen umkehren",
+            "current_entity": "Entität: maximaler Entladestrom",
+            "min_soc": "Mindest-Ladestand (%)",
+            "capacity_kwh": "Kapazität (kWh)",
+            "max_power_w": "Maximale Entladeleistung (W)",
+            "max_a": "Maximaler Dauer-Entladestrom (A)",
+            "volt": "Nennspannung der Batterie (V)",
+            "step_a": "Schrittweite des Stroms (A)",
+            "priority": "Priorität der Batterie beim Entladen",
+            "priority_charge": "Priorität: Laden aus dem Netz stoppen",
+            "min_on_s": "Mindestdauer des Entlademodus (Sekunden)"
+          },
+          "data_description": {
+            "name": "Frei wählbar, zum Beispiel „Batteriespeicher“.",
+            "soc_entity": "Zeigt, wie voll die Batterie ist (0 bis 100 %). Daran erkennt der Lastmanager, wann der Mindest-Ladestand erreicht ist und er nicht mehr entladen darf.",
+            "power_sensor": "Die momentane Leistung der Batterie in W oder kW. Damit sieht der Lastmanager, ob und wie stark die Batterie gerade entlädt oder lädt.",
+            "invert_power": "Der Lastmanager erwartet: Entladen = positiv, Laden = negativ. Zeigt dein Sensor beim Entladen einen negativen Wert, hier einschalten. Zum Prüfen: Entlädt die Batterie gerade, muss der Wert positiv sein.",
+            "current_entity": "Die Zahl-Entität, mit der du im Wechselrichter den maximalen Entladestrom einstellst (bei SolarAssistant „Max discharge current“). Zum Peak Shaving setzt der Lastmanager sie auf genau den nötigen Wert und stellt danach den vorherigen Wert wieder her.",
+            "min_soc": "Unter diesem Ladestand wird nicht mehr entladen. Die Reserve bleibt für Notstrom und schont die Zellen. Erst 3 % darüber wird wieder entladen, damit er nicht ständig hin- und herspringt. Je höher der Wert, desto mehr Reserve bei Stromausfall, aber desto weniger Energie für Peak Shaving.",
+            "capacity_kwh": "Nur für die Anzeige: Daraus berechnet der Sensor „Batterie nutzbare Energie“ die Energie oberhalb des Mindest-Ladestands. Die Regelung selbst benutzt diesen Wert nicht.",
+            "max_power_w": "Mehr als das verlangt der Lastmanager nie von der Batterie, zum Beispiel 6000 W laut Wechselrichter. Zusammen mit der Spannung ergibt das einen Strom (6000 W / 51,2 V ≈ 117 A). Es gilt der kleinere Wert aus diesem Strom und dem Dauer-Entladestrom darunter.",
+            "max_a": "Der Strom, den Zellen und BMS dauerhaft liefern können (steht im Datenblatt der Batterie, mehr parallele Zellen = höher). Der Lastmanager geht nie darüber, auch wenn der Wechselrichter mehr erlauben würde. Im Zweifel lieber niedriger ansetzen.",
+            "volt": "Rechnet zwischen Watt und Ampere um (Strom = Leistung / Spannung). Bei 16 LiFePO4-Zellen in Reihe etwa 51,2 V.",
+            "step_a": "Der Entladestrom wird in diesen Schritten gesetzt (5 A entsprechen etwa 256 W). Größer = weniger Schreibvorgänge am Wechselrichter, aber gröbere Regelung.",
+            "priority": "Bestimmt, wann die Batterie einspringt. Verbraucher mit KLEINERER Zahl werden VOR der Batterie gedrosselt oder abgeschaltet, Verbraucher mit GRÖSSERER Zahl erst danach. Beispiel: Wallbox drosseln 10, Auto 2 aus 20, Batterie 25, Wallbox ganz aus 30. Dann wird zuerst die Wallbox gedrosselt und Auto 2 abgeschaltet, dann hilft die Batterie, zuletzt geht die Wallbox ganz aus. Mit 1 greift die Batterie als Erstes ein.",
+            "priority_charge": "Lädt die Batterie gerade aus dem Netz, wird das ab dieser Priorität gestoppt, denn Netzladen erhöht die Spitze unnötig. 5 = ganz am Anfang. Wirkt nur, wenn du im nächsten Schritt einen AC-Lader auswählst.",
+            "min_on_s": "Wurde der Entlademodus aktiviert, bleibt er mindestens so lange an, auch wenn die Last schon wieder sinkt. Verhindert häufiges Umschalten der Wechselrichter-Einstellungen. Standard: 300 (= 5 Minuten)."
           }
         },
         "reconfigure": {
-          "title": "Batteriespeicher ändern",
+          "title": "Batteriespeicher ändern (Schritt 1 von 2)",
+          "description": "Der Batteriespeicher kann Spitzen abfangen, bevor Verbraucher abgeschaltet werden müssen. Aktiv wird er erst, wenn du auf der Integrationsseite den Schalter **„Batterie nutzen“** einschaltest. Es kann nur ein Batteriespeicher eingerichtet werden.\n\n**Schritt 1 von 2:** Messwerte und Grenzen des Speichers. **Schritt 2:** welche Einstellungen am Wechselrichter für die Entladung nötig sind.",
           "data": {
             "name": "Name",
-            "priority": "Priorität Entladen (kleinere Zahlen werden VOR der Batterie reduziert)",
-            "priority_charge": "Priorität Netzladen stoppen",
-            "soc_entity": "Batterie SoC",
-            "power_sensor": "Batterieleistung",
-            "invert_power": "Vorzeichen umkehren (Entladen ist negativ)",
-            "current_entity": "Max. Entladestrom (Entität)",
-            "min_soc": "Mindest-SoC",
-            "capacity_kwh": "Kapazität",
-            "max_power_w": "Maximale Entladeleistung",
-            "max_a": "Maximaler Dauer-Entladestrom (Zellen/BMS)",
-            "volt": "Nennspannung der Batterie",
-            "step_a": "Schrittweite Strom",
-            "min_on_s": "Mindestdauer im Entlademodus"
+            "soc_entity": "Entität: Ladestand der Batterie (SoC, in %)",
+            "power_sensor": "Entität: Batterieleistung",
+            "invert_power": "Vorzeichen umkehren",
+            "current_entity": "Entität: maximaler Entladestrom",
+            "min_soc": "Mindest-Ladestand (%)",
+            "capacity_kwh": "Kapazität (kWh)",
+            "max_power_w": "Maximale Entladeleistung (W)",
+            "max_a": "Maximaler Dauer-Entladestrom (A)",
+            "volt": "Nennspannung der Batterie (V)",
+            "step_a": "Schrittweite des Stroms (A)",
+            "priority": "Priorität der Batterie beim Entladen",
+            "priority_charge": "Priorität: Laden aus dem Netz stoppen",
+            "min_on_s": "Mindestdauer des Entlademodus (Sekunden)"
+          },
+          "data_description": {
+            "name": "Frei wählbar, zum Beispiel „Batteriespeicher“.",
+            "soc_entity": "Zeigt, wie voll die Batterie ist (0 bis 100 %). Daran erkennt der Lastmanager, wann der Mindest-Ladestand erreicht ist und er nicht mehr entladen darf.",
+            "power_sensor": "Die momentane Leistung der Batterie in W oder kW. Damit sieht der Lastmanager, ob und wie stark die Batterie gerade entlädt oder lädt.",
+            "invert_power": "Der Lastmanager erwartet: Entladen = positiv, Laden = negativ. Zeigt dein Sensor beim Entladen einen negativen Wert, hier einschalten. Zum Prüfen: Entlädt die Batterie gerade, muss der Wert positiv sein.",
+            "current_entity": "Die Zahl-Entität, mit der du im Wechselrichter den maximalen Entladestrom einstellst (bei SolarAssistant „Max discharge current“). Zum Peak Shaving setzt der Lastmanager sie auf genau den nötigen Wert und stellt danach den vorherigen Wert wieder her.",
+            "min_soc": "Unter diesem Ladestand wird nicht mehr entladen. Die Reserve bleibt für Notstrom und schont die Zellen. Erst 3 % darüber wird wieder entladen, damit er nicht ständig hin- und herspringt. Je höher der Wert, desto mehr Reserve bei Stromausfall, aber desto weniger Energie für Peak Shaving.",
+            "capacity_kwh": "Nur für die Anzeige: Daraus berechnet der Sensor „Batterie nutzbare Energie“ die Energie oberhalb des Mindest-Ladestands. Die Regelung selbst benutzt diesen Wert nicht.",
+            "max_power_w": "Mehr als das verlangt der Lastmanager nie von der Batterie, zum Beispiel 6000 W laut Wechselrichter. Zusammen mit der Spannung ergibt das einen Strom (6000 W / 51,2 V ≈ 117 A). Es gilt der kleinere Wert aus diesem Strom und dem Dauer-Entladestrom darunter.",
+            "max_a": "Der Strom, den Zellen und BMS dauerhaft liefern können (steht im Datenblatt der Batterie, mehr parallele Zellen = höher). Der Lastmanager geht nie darüber, auch wenn der Wechselrichter mehr erlauben würde. Im Zweifel lieber niedriger ansetzen.",
+            "volt": "Rechnet zwischen Watt und Ampere um (Strom = Leistung / Spannung). Bei 16 LiFePO4-Zellen in Reihe etwa 51,2 V.",
+            "step_a": "Der Entladestrom wird in diesen Schritten gesetzt (5 A entsprechen etwa 256 W). Größer = weniger Schreibvorgänge am Wechselrichter, aber gröbere Regelung.",
+            "priority": "Bestimmt, wann die Batterie einspringt. Verbraucher mit KLEINERER Zahl werden VOR der Batterie gedrosselt oder abgeschaltet, Verbraucher mit GRÖSSERER Zahl erst danach. Beispiel: Wallbox drosseln 10, Auto 2 aus 20, Batterie 25, Wallbox ganz aus 30. Dann wird zuerst die Wallbox gedrosselt und Auto 2 abgeschaltet, dann hilft die Batterie, zuletzt geht die Wallbox ganz aus. Mit 1 greift die Batterie als Erstes ein.",
+            "priority_charge": "Lädt die Batterie gerade aus dem Netz, wird das ab dieser Priorität gestoppt, denn Netzladen erhöht die Spitze unnötig. 5 = ganz am Anfang. Wirkt nur, wenn du im nächsten Schritt einen AC-Lader auswählst.",
+            "min_on_s": "Wurde der Entlademodus aktiviert, bleibt er mindestens so lange an, auch wenn die Last schon wieder sinkt. Verhindert häufiges Umschalten der Wechselrichter-Einstellungen. Standard: 300 (= 5 Minuten)."
           }
         },
         "inverter": {
-          "title": "Wechselrichter-Einstellungen",
-          "description": "Welchen Wert soll jede Einstellung haben, während der Speicher Spitzen abfängt? Danach wird der vorherige Zustand wiederhergestellt. Bei select-Entitäten den exakten Optionswert eintragen.",
+          "title": "Wechselrichter-Einstellungen (Schritt 2 von 2)",
+          "description": "Hier legst du fest, welche Einstellungen der Lastmanager am Wechselrichter ändert, **solange die Batterie Spitzen abfängt**. Danach werden **alle** geänderten Werte automatisch auf den vorherigen Zustand zurückgestellt, auch nach einem Neustart, beim Abwählen der Batterie und bei Netzausfall.\n\n**Regel:** Entität leer lassen = der Lastmanager fasst sie nie an. Entität UND Wert ausfüllen = der Wert wird gesetzt. Bei Schaltern gilt on oder off, bei Auswahl-Entitäten der genau angezeigte Text.\n\n**Im Zweifel leer lassen** und die Einstellungen zuerst von Hand testen (siehe Anleitung). Die Entitäten für Ladestrom und Netzladestrom werden nicht gebraucht.",
           "data": {
-            "ac_charger_entity": "AC-Lader (Netzladen)",
-            "ac_off_value": "AC-Lader: Wert für AUS",
+            "ac_charger_entity": "AC-Lader (Laden aus dem Netz)",
+            "ac_off_value": "AC-Lader: Text für AUS",
             "pv_charger_entity": "PV-Lader",
-            "pv_charger_value": "PV-Lader: Wert beim Peak Shaving (leer = unverändert)",
+            "pv_charger_value": "PV-Lader: Wert beim Peak Shaving",
             "solar_priority_entity": "Solar-Priorität",
-            "solar_priority_value": "Solar-Priorität: Wert beim Peak Shaving (leer = unverändert)",
+            "solar_priority_value": "Solar-Priorität: Wert beim Peak Shaving",
             "feed_grid_entity": "Netzeinspeisung",
-            "feed_grid_value": "Netzeinspeisung: Wert beim Peak Shaving (leer = unverändert)",
+            "feed_grid_value": "Netzeinspeisung: Wert beim Peak Shaving",
             "discharge_pv_entity": "Entladen bei PV",
-            "discharge_pv_value": "Entladen bei PV: Wert beim Peak Shaving (leer = unverändert)",
+            "discharge_pv_value": "Entladen bei PV: Wert beim Peak Shaving",
             "discharge_nopv_entity": "Entladen ohne PV",
-            "discharge_nopv_value": "Entladen ohne PV: Wert beim Peak Shaving (leer = unverändert)",
+            "discharge_nopv_value": "Entladen ohne PV: Wert beim Peak Shaving",
             "output_priority_entity": "Ausgangs-Priorität",
-            "output_priority_value": "Ausgangs-Priorität: Wert beim Peak Shaving (leer = unverändert)"
+            "output_priority_value": "Ausgangs-Priorität: Wert beim Peak Shaving"
+          },
+          "data_description": {
+            "ac_charger_entity": "Optional. Lädt die Batterie gerade aus dem Netz, schaltet der Lastmanager das ab, bevor er Verbraucher drosselt, und danach wieder an. Leer = Netzladen wird nicht beeinflusst.",
+            "ac_off_value": "Nur bei einer Auswahl-Entität nötig: der genaue Text für „aus“. Bei einem normalen Schalter ohne Bedeutung.",
+            "pv_charger_entity": "Optional. Normalerweise leer lassen: Das Laden aus Solar soll nicht beeinflusst werden.",
+            "pv_charger_value": "Der Wert, den diese Einstellung bekommt, solange die Batterie Spitzen abfängt, zum Beispiel on. Wird nur verwendet, wenn die Entität darüber gewählt ist. Leer = Einstellung bleibt unverändert.",
+            "solar_priority_entity": "Optional. Wie Solarstrom auf Verbraucher, Batterie und Netz verteilt wird. Normalerweise leer lassen.",
+            "solar_priority_value": "Der Wert, den diese Einstellung bekommt, solange die Batterie Spitzen abfängt, zum Beispiel on. Wird nur verwendet, wenn die Entität darüber gewählt ist. Leer = Einstellung bleibt unverändert.",
+            "feed_grid_entity": "Optional. Ob der Wechselrichter ins Netz einspeisen darf. Leer lassen, wenn alle Verbraucher direkt am Ausgang des Wechselrichters hängen.",
+            "feed_grid_value": "Der Wert, den diese Einstellung bekommt, solange die Batterie Spitzen abfängt, zum Beispiel on. Wird nur verwendet, wenn die Entität darüber gewählt ist. Leer = Einstellung bleibt unverändert.",
+            "discharge_pv_entity": "Optional. Darf die Batterie auch entladen, wenn Solarstrom verfügbar ist? Für Peak Shaving tagsüber nötig (Wert: on).",
+            "discharge_pv_value": "Der Wert, den diese Einstellung bekommt, solange die Batterie Spitzen abfängt, zum Beispiel on. Wird nur verwendet, wenn die Entität darüber gewählt ist. Leer = Einstellung bleibt unverändert.",
+            "discharge_nopv_entity": "Optional. Darf die Batterie entladen, wenn keine Sonne scheint, zum Beispiel nachts? Für Peak Shaving nachts nötig (Wert: on).",
+            "discharge_nopv_value": "Der Wert, den diese Einstellung bekommt, solange die Batterie Spitzen abfängt, zum Beispiel on. Wird nur verwendet, wenn die Entität darüber gewählt ist. Leer = Einstellung bleibt unverändert.",
+            "output_priority_entity": "Optional. Welche Quelle zuerst die Last versorgt. Hier die Option wählen, bei der die Batterie liefert. Genau den Text eintragen, der in der Auswahl-Entität angezeigt wird.",
+            "output_priority_value": "Der Wert, den diese Einstellung bekommt, solange die Batterie Spitzen abfängt, zum Beispiel on. Wird nur verwendet, wenn die Entität darüber gewählt ist. Leer = Einstellung bleibt unverändert."
           }
         }
       },
       "error": {
-        "step_too_big": "Schrittweite ist größer als der erlaubte Entladestrom"
+        "step_too_big": "Die Schrittweite ist größer als der erlaubte Entladestrom (kleinerer Wert aus Dauerstrom und Leistung / Spannung)."
       },
       "abort": {
-        "only_one": "Es ist bereits eine Batterie eingerichtet",
+        "only_one": "Es ist schon ein Batteriespeicher eingerichtet, mehr als einer ist nicht möglich. Du kannst ihn über sein Menü auf der Integrationsseite ändern.",
         "reconfigure_successful": "Gespeichert"
       }
     }

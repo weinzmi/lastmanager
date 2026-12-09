@@ -54,6 +54,7 @@ SWITCH_DOMAINS = ("switch", "input_boolean", "select")
 
 
 def _device_schema(kind: str) -> vol.Schema:
+    """Felder in der Reihenfolge, in der man sie sinnvoll ausfüllt."""
     fields: dict = {
         vol.Required("name"): sel.TextSelector(),
         vol.Required("priority", default=50): _num(1, 999),
@@ -67,28 +68,35 @@ def _device_schema(kind: str) -> vol.Schema:
             vol.Required("phases", default="3"): sel.SelectSelector(
                 sel.SelectSelectorConfig(options=["1", "3"])
             ),
+            vol.Optional("power_sensor"): _entity("sensor"),
             vol.Optional("switch_entity"): _entity(*SWITCH_DOMAINS),
             vol.Optional("priority_off"): _num(1, 999),
-            vol.Optional("power_sensor"): _entity("sensor"),
+            vol.Required("min_off_s", default=300): _num(30, 3600, 30, "s"),
+            vol.Required("outage_off", default=True): sel.BooleanSelector(),
         }
-    else:
-        power = vol.Required if kind == "appliance" else vol.Optional
+    elif kind == "switch":
         fields |= {
             vol.Required("switch_entity"): _entity(*SWITCH_DOMAINS),
             vol.Required("nominal_w"): _num(10, 30000, 10, "W"),
-            power("power_sensor"): _entity("sensor"),
+            vol.Optional("power_sensor"): _entity("sensor"),
+            vol.Required("min_off_s", default=300): _num(30, 3600, 30, "s"),
+            vol.Required("outage_off", default=True): sel.BooleanSelector(),
         }
-    if kind == "appliance":
+    else:  # appliance
         fields |= {
+            vol.Required("switch_entity"): _entity(*SWITCH_DOMAINS),
+            vol.Required("power_sensor"): _entity("sensor"),
+            vol.Required("nominal_w"): _num(10, 30000, 10, "W"),
             vol.Required("idle_w", default=5): _num(0, 200, 1, "W"),
             vol.Required("idle_s", default=600): _num(60, 7200, 30, "s"),
         }
-    else:
-        fields[vol.Required("min_off_s", default=300)] = _num(30, 3600, 30, "s")
-        fields[vol.Required("outage_off", default=True)] = sel.BooleanSelector()
-    # nur relevant, wenn zum Schalten eine select-Entität gewählt wird
-    fields[vol.Required("off_option", default="Off")] = sel.TextSelector()
-    fields[vol.Required("on_option", default="Neutral")] = sel.TextSelector()
+    # nur relevant, wenn die Ein/Aus-Entität eine Auswahl (select) ist
+    fields[
+        vol.Optional("off_option", description={"suggested_value": "dont_charge"})
+    ] = sel.TextSelector()
+    fields[
+        vol.Optional("on_option", description={"suggested_value": "neutral"})
+    ] = sel.TextSelector()
     return vol.Schema(fields)
 
 
@@ -123,8 +131,6 @@ class LastmanagerConfigFlow(ConfigFlow, domain=DOMAIN):
 BATTERY = vol.Schema(
     {
         vol.Required("name", default="Batterie"): sel.TextSelector(),
-        vol.Required("priority", default=25): _num(1, 999),
-        vol.Required("priority_charge", default=5): _num(1, 999),
         vol.Required("soc_entity"): _entity("sensor", "number"),
         vol.Required("power_sensor"): _entity("sensor"),
         vol.Required("invert_power", default=False): sel.BooleanSelector(),
@@ -135,6 +141,8 @@ BATTERY = vol.Schema(
         vol.Required("max_a", default=100): _num(5, 500, 1, "A"),
         vol.Required("volt", default=51.2): _num(12, 1000, 0.1, "V"),
         vol.Required("step_a", default=5): _num(1, 50, 1, "A"),
+        vol.Required("priority", default=25): _num(1, 999),
+        vol.Required("priority_charge", default=5): _num(1, 999),
         vol.Required("min_on_s", default=300): _num(60, 3600, 30, "s"),
     }
 )

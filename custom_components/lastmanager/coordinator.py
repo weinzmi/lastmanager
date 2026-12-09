@@ -77,7 +77,11 @@ async def async_execute(
         return
     entity = cfg["switch_entity"]
     if entity.split(".")[0] == "select":
-        option = cfg["on_option"] if action.cmd == "on" else cfg["off_option"]
+        option = (
+            cfg.get("on_option") or "neutral"
+            if action.cmd == "on"
+            else cfg.get("off_option") or "dont_charge"
+        )
         await hass.services.async_call(
             "select",
             "select_option",
@@ -282,7 +286,7 @@ class Manager:
             if state is None or state.state in BAD:
                 reading.available = False
             elif entity.split(".")[0] == "select":
-                reading.is_on = state.state != cfg["off_option"]
+                reading.is_on = state.state != (cfg.get("off_option") or "dont_charge")
             else:
                 reading.is_on = state.state == "on"
         if entity := cfg.get("amps_entity"):

@@ -2,7 +2,7 @@
 
 Hält den 15-Minuten-Mittelwert des Netzbezugs unter einer Grenze (Standard 10 kW),
 indem Verbraucher nach einer Prioritätenliste gedrosselt, abgeschaltet oder am Start
-gehindert werden. Version 0.3.0, getestet in Simulation und mit Home Assistant 2026.12.1
+gehindert werden. Version 0.3.1, getestet in Simulation und mit Home Assistant 2026.12.1
 mit Platzhalter-Entitäten, **noch nicht mit echter Hardware**.
 
 ## Voraussetzung
@@ -112,8 +112,11 @@ bisherige Zustand.
 - Wird ein Gerät in der Zwischenzeit von Hand eingeschaltet, wird es nicht mehr angefasst.
 - Im Testmodus wird nur protokolliert.
 
-**go-e Wallbox:** Bei `select.go_echarger_..._frc` als „Option für AUS“ `dont_charge` und
-als „Option für EIN“ `neutral` eintragen (wie in deiner bisherigen Automation).
+**go-e Wallbox:** Bei der Ein/Aus-Entität (`select`, Name mit `frc`) als „Text für AUS“
+`dont_charge` und als „Text für EIN“ `neutral` eintragen (wie in deiner bisherigen
+Automation). Diese Felder sind nur für Auswahl-Entitäten, bei normalen Schaltern bleiben sie
+ohne Wirkung. Haushaltsgeräte werden bei Netzausfall nicht abgeschaltet (nur ihre Sperre
+wird aufgehoben), darum haben sie dort keine Einstellung.
 
 ## Entwicklung
 `core.py` enthält die gesamte Regellogik ohne Home Assistant. Tests: `pytest tests`.
