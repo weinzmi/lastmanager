@@ -2,6 +2,7 @@ DOMAIN = "lastmanager"
 PLATFORMS = ["sensor", "switch", "number"]
 BATTERY_CMDS = ("bat", "bat_stop", "charge_off", "charge_on")
 INTERVAL_S = 5
+ENFORCE_S = 60  # so oft wird geprüft, ob die Wechselrichter-Werte noch stimmen
 STALE_S = 120  # Netzmessung ohne Lebenszeichen
 FAILSAFE_S = 60
 

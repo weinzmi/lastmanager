@@ -25,6 +25,7 @@ from .const import (
     CONF_LIMIT,
     CONF_MARGIN,
     DOMAIN,
+    ENFORCE_S,
     EVENT,
     FAILSAFE_S,
     INTERVAL_S,
@@ -117,6 +118,9 @@ class Manager:
         self._missing_since: float | None = None
         self._normal_since: float | None = None
         self._abnormal_since: float | None = None
+        self._enforced: dict[str, float] = {}
+        self._finish_retry_at = 0.0
+        self._restore_warned = False
         self._logged: dict[str, tuple] = {}
         self._unsub = None
         self._unsub_stop = None
@@ -213,21 +217,38 @@ class Manager:
             for mem in self.controller.memory.values():
                 mem.bat_a = None
                 mem.charge_stopped = False
-            await self._finish_battery()
+            await self._finish_battery(force=True)
             await self.store.async_save(self._data())
 
-    async def _finish_battery(self) -> None:
-        """Offene Rückstellungen (auch fehlgeschlagene) nachholen."""
+    async def _finish_battery(self, force: bool = False) -> None:
+        """Offene Rückstellungen (auch fehlgeschlagene) nachholen.
+
+        Schlägt es fehl, wird frühestens nach einer Minute erneut versucht,
+        damit der Wechselrichter nicht mit Schreibzugriffen überhäuft wird.
+        """
+        if not force and time.time() < self._finish_retry_at:
+            return
+        ok = True
         for sid, snapshot in self.snapshots.items():
             mem = self.controller.memory[sid]
             if "settings" in snapshot and mem.bat_a is None:
-                await self._safe_execute(
+                ok &= await self._safe_execute(
                     self.configs[sid], Action(sid, "bat_stop"), snapshot
                 )
             if "charger" in snapshot and not mem.charge_stopped:
-                await self._safe_execute(
+                ok &= await self._safe_execute(
                     self.configs[sid], Action(sid, "charge_on"), snapshot
                 )
+        if ok:
+            self._restore_warned = False
+            return
+        self._finish_retry_at = time.time() + 60
+        if not self._restore_warned:
+            self._restore_warned = True
+            await self._notify_user(
+                "Lastmanager: Wechselrichter-Einstellungen konnten nicht "
+                "zurückgestellt werden. Es wird weiter versucht. Bitte prüfen."
+            )
 
     def _data(self) -> dict:
         return {
@@ -311,13 +332,54 @@ class Manager:
 
     async def _safe_execute(
         self, cfg: dict, action: Action, snapshot: dict | None = None
-    ) -> None:
+    ) -> bool:
+        """Aktion ausführen. Liefert False, wenn sie nicht gelungen ist."""
         try:
             await async_execute(self.hass, cfg, action, snapshot)
+        except battery.BatteryError as err:
+            _LOGGER.error("Batterie %s: %s", cfg.get("name"), err)
+            if action.cmd == "bat":
+                await self._battery_failed(str(err))
+            return False
         except Exception:  # ein defektes Gerät darf die Regelung nicht stoppen
             _LOGGER.exception("Schalten von %s fehlgeschlagen", cfg.get("name"))
+            return False
+        return True
+
+    async def _battery_failed(self, why: str) -> None:
+        """Einstellungen ließen sich nicht sicher setzen: Batterie-Funktion aus.
+
+        Der Regler stellt danach den vorherigen Zustand wieder her.
+        """
+        self.use_battery = False
+        self.controller.use_battery = False
+        for mem in self.controller.memory.values():
+            mem.bat_a = None
+        self.last_action = f"Batterie abgeschaltet: {why}"
+        await self._notify_user(
+            "Lastmanager: Die Batterie-Funktion wurde abgeschaltet und alles wird "
+            f"zurückgestellt. Grund: {why}"
+        )
+
+    async def _enforce_battery(self, now: float) -> None:
+        """Prüfen, ob der Wechselrichter die Einstellungen behalten hat."""
+        for sid, mem in self.controller.memory.items():
+            cfg = self.configs.get(sid)
+            if cfg is None or "soc_entity" not in cfg or mem.bat_a is None:
+                continue
+            if now - self._enforced.get(sid, 0) < ENFORCE_S:
+                continue
+            self._enforced[sid] = now
+            await self._safe_execute(
+                cfg, Action(sid, "bat", mem.bat_a), self.snapshots.setdefault(sid, {})
+            )
 
     async def _apply(self, actions: list[Action], dry: bool) -> None:
+        # Batterie zuletzt: Das Bestätigen der Wechselrichter-Einstellungen kann
+        # dauern, die schnellen Schaltvorgänge sollen nicht darauf warten.
+        actions = [a for a in actions if a.cmd not in BATTERY_CMDS] + [
+            a for a in actions if a.cmd in BATTERY_CMDS
+        ]
         for action in actions:
             cfg = self.configs[action.device_id]
             key = (action.cmd, action.value)
@@ -346,6 +408,8 @@ class Manager:
                 await self._safe_execute(
                     cfg, action, self.snapshots.setdefault(action.device_id, {})
                 )
+                if action.cmd == "bat":
+                    self._enforced[action.device_id] = time.time()
                 if action.reason == "Netz wieder da" and action.cmd == "on":
                     await self._notify_user(
                         f"Netz wieder da: {cfg['name']} wird wieder geladen"
@@ -403,6 +467,8 @@ class Manager:
                 self.controller.calm_since = controller.calm_since
                 self.controller.last_action = controller.last_action
             await self._apply(actions, self.dry_run)
+            if not self.dry_run:
+                await self._enforce_battery(now)
             limited = bool(self.limited_devices())
             if grid > self.allowed:
                 self.status = "ueberlast"
@@ -475,7 +541,7 @@ class Manager:
             if name == "use_battery" and not value:
                 actions = self.controller._guard_battery({})
                 await self._apply(actions, self.dry_run)
-                await self._finish_battery()
+                await self._finish_battery(force=True)
             await self.store.async_save(self._data())
         self._notify()
 

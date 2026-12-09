@@ -90,14 +90,60 @@ def _device_schema(kind: str) -> vol.Schema:
             vol.Required("idle_w", default=5): _num(0, 200, 1, "W"),
             vol.Required("idle_s", default=600): _num(60, 7200, 30, "s"),
         }
-    # nur relevant, wenn die Ein/Aus-Entität eine Auswahl (select) ist
-    fields[
-        vol.Optional("off_option", description={"suggested_value": "dont_charge"})
-    ] = sel.TextSelector()
-    fields[
-        vol.Optional("on_option", description={"suggested_value": "neutral"})
-    ] = sel.TextSelector()
     return vol.Schema(fields)
+
+
+def _options_of(hass, entity: str) -> list[str]:
+    state = hass.states.get(entity)
+    return list(state.attributes.get("options", [])) if state else []
+
+
+def _value_selector(hass, entity: str):
+    """Auswahlliste mit den Werten, die die Entität wirklich kennt."""
+    if entity.split(".")[0] == "select":
+        if options := _options_of(hass, entity):
+            return sel.SelectSelector(
+                sel.SelectSelectorConfig(
+                    options=options, mode=sel.SelectSelectorMode.DROPDOWN
+                )
+            )
+        return sel.TextSelector()  # Entität gerade nicht verfügbar: Notlösung
+    return sel.SelectSelector(
+        sel.SelectSelectorConfig(
+            options=[
+                {"value": "on", "label": "Einschalten (on)"},
+                {"value": "off", "label": "Ausschalten (off)"},
+            ],
+            mode=sel.SelectSelectorMode.DROPDOWN,
+        )
+    )
+
+
+def _values_fields(hass, data: dict) -> dict:
+    """Pro gewählter Wechselrichter-Entität ein Feld mit passender Auswahlliste."""
+    fields: dict = {}
+    for key in SETTINGS:
+        if entity := data.get(f"{key}_entity"):
+            fields[vol.Required(f"{key}_value")] = _value_selector(hass, entity)
+    ac = data.get("ac_charger_entity")
+    if ac and ac.split(".")[0] == "select":
+        fields[vol.Required("ac_off_value")] = _value_selector(hass, ac)
+    return fields
+
+
+def _options_fields(hass, entity: str) -> dict:
+    return {
+        vol.Required("off_option"): _value_selector(hass, entity),
+        vol.Required("on_option"): _value_selector(hass, entity),
+    }
+
+
+def _guess(hass, entity: str, words: tuple[str, ...]) -> str | None:
+    """Passende Option vorschlagen (z. B. dont_charge für AUS)."""
+    for option in _options_of(hass, entity):
+        if option.lower() in words:
+            return option
+    return None
 
 
 class LastmanagerConfigFlow(ConfigFlow, domain=DOMAIN):
@@ -147,33 +193,34 @@ BATTERY = vol.Schema(
     }
 )
 
-# Vorgabewerte beim Entladen; leer = Einstellung bleibt unverändert
-DEFAULT_VALUES = {"discharge_pv": "on", "discharge_nopv": "on"}
-
-
 def _inverter_schema() -> vol.Schema:
-    domains = ("switch", "input_boolean", "select")
-    fields: dict = {
-        vol.Optional("ac_charger_entity"): _entity(*domains),
-        vol.Optional(
-            "ac_off_value", description={"suggested_value": "off"}
-        ): sel.TextSelector(),
-    }
+    """Schritt 2a: nur die Entitäten, in der Reihenfolge, in der sie gesetzt werden."""
+    fields: dict = {vol.Optional("ac_charger_entity"): _entity(*SWITCH_DOMAINS)}
     for key in SETTINGS:
-        fields[vol.Optional(f"{key}_entity")] = _entity(*domains)
-        fields[
-            vol.Optional(
-                f"{key}_value",
-                description={"suggested_value": DEFAULT_VALUES.get(key, "")},
-            )
-        ] = sel.TextSelector()
+        fields[vol.Optional(f"{key}_entity")] = _entity(*SWITCH_DOMAINS)
     return vol.Schema(fields)
 
 
+def _finish(flow: ConfigSubentryFlow, data: dict) -> SubentryFlowResult:
+    if flow.source == "reconfigure":
+        return flow.async_update_and_abort(
+            flow._get_entry(),
+            flow._get_reconfigure_subentry(),
+            title=data["name"],
+            data=data,
+        )
+    return flow.async_create_entry(title=data["name"], data=data)
+
+
 class BatteryFlow(ConfigSubentryFlow):
-    """Zwei Schritte: Speicher, dann Wechselrichter-Einstellungen."""
+    """Drei Schritte: Speicher, Entitäten des Wechselrichters, deren Werte."""
 
     _data: dict
+
+    def _previous(self) -> dict:
+        if self.source == "reconfigure":
+            return dict(self._get_reconfigure_subentry().data)
+        return {}
 
     def _check(self, data: dict) -> dict:
         cap = min(data["max_a"], data["max_power_w"] / data["volt"])
@@ -186,7 +233,7 @@ class BatteryFlow(ConfigSubentryFlow):
             return self.async_abort(reason="only_one")
         errors = {}
         if user_input is not None and not (errors := self._check(user_input)):
-            self._data = user_input
+            self._data = dict(user_input)
             return await self.async_step_inverter()
         return self.async_show_form(
             step_id="user",
@@ -197,45 +244,74 @@ class BatteryFlow(ConfigSubentryFlow):
     async def async_step_reconfigure(self, user_input=None) -> SubentryFlowResult:
         errors = {}
         if user_input is not None and not (errors := self._check(user_input)):
-            self._data = user_input
+            self._data = dict(user_input)
             return await self.async_step_inverter()
         return self.async_show_form(
             step_id="reconfigure",
             data_schema=self.add_suggested_values_to_schema(
-                BATTERY, user_input or self._get_reconfigure_subentry().data
+                BATTERY, user_input or self._previous()
             ),
             errors=errors,
         )
 
     async def async_step_inverter(self, user_input=None) -> SubentryFlowResult:
-        schema = _inverter_schema()
         if user_input is not None:
-            data = {**self._data, **user_input}
-            if self.source == "reconfigure":
-                return self.async_update_and_abort(
-                    self._get_entry(),
-                    self._get_reconfigure_subentry(),
-                    title=data["name"],
-                    data=data,
-                )
-            return self.async_create_entry(title=data["name"], data=data)
-        if self.source == "reconfigure":
-            schema = self.add_suggested_values_to_schema(
-                schema, self._get_reconfigure_subentry().data
-            )
-        return self.async_show_form(step_id="inverter", data_schema=schema)
+            self._data.update({k: v for k, v in user_input.items() if v})
+            return await self.async_step_values()
+        return self.async_show_form(
+            step_id="inverter",
+            data_schema=self.add_suggested_values_to_schema(
+                _inverter_schema(), self._previous()
+            ),
+        )
+
+    async def async_step_values(self, user_input=None) -> SubentryFlowResult:
+        fields = _values_fields(self.hass, self._data)
+        if not fields:
+            return _finish(self, self._data)
+        if user_input is not None:
+            return _finish(self, {**self._data, **user_input})
+        suggested = {
+            k: v for k, v in self._previous().items() if k.endswith("_value") or k == "ac_off_value"
+        }
+        for key in ("discharge_pv", "discharge_nopv"):
+            entity = self._data.get(f"{key}_entity")
+            if entity and entity.split(".")[0] != "select":
+                suggested.setdefault(f"{key}_value", "on")
+        ac = self._data.get("ac_charger_entity")
+        if ac and ac.split(".")[0] == "select":
+            guess = _guess(self.hass, ac, ("off", "aus", "disabled", "disable"))
+            if guess:
+                suggested.setdefault("ac_off_value", guess)
+        return self.async_show_form(
+            step_id="values",
+            data_schema=self.add_suggested_values_to_schema(
+                vol.Schema(fields), suggested
+            ),
+        )
 
 
 class DeviceFlow(ConfigSubentryFlow):
+    """Verbraucher; bei einer Auswahl-Entität folgt ein Schritt mit deren Werten."""
+
+    _data: dict
+
     def _errors(self, data: dict) -> dict:
         if self._subentry_type == "range" and data["min_a"] > data["max_a"]:
             return {"base": "min_max"}
         return {}
 
+    async def _next(self, data: dict) -> SubentryFlowResult:
+        self._data = dict(data)
+        entity = data.get("switch_entity")
+        if entity and entity.split(".")[0] == "select":
+            return await self.async_step_options()
+        return _finish(self, self._data)
+
     async def async_step_user(self, user_input=None) -> SubentryFlowResult:
         errors = {}
         if user_input is not None and not (errors := self._errors(user_input)):
-            return self.async_create_entry(title=user_input["name"], data=user_input)
+            return await self._next(user_input)
         schema = _device_schema(self._subentry_type)
         if user_input:
             schema = self.add_suggested_values_to_schema(schema, user_input)
@@ -245,13 +321,33 @@ class DeviceFlow(ConfigSubentryFlow):
         sub = self._get_reconfigure_subentry()
         errors = {}
         if user_input is not None and not (errors := self._errors(user_input)):
-            return self.async_update_and_abort(
-                self._get_entry(), sub, title=user_input["name"], data=user_input
-            )
+            return await self._next(user_input)
         return self.async_show_form(
             step_id="reconfigure",
             data_schema=self.add_suggested_values_to_schema(
                 _device_schema(self._subentry_type), user_input or sub.data
             ),
             errors=errors,
+        )
+
+    async def async_step_options(self, user_input=None) -> SubentryFlowResult:
+        entity = self._data["switch_entity"]
+        if user_input is not None:
+            return _finish(self, {**self._data, **user_input})
+        suggested = {}
+        if self.source == "reconfigure":
+            suggested = {
+                k: v
+                for k, v in self._get_reconfigure_subentry().data.items()
+                if k in ("off_option", "on_option")
+            }
+        if guess := _guess(self.hass, entity, ("dont_charge", "off", "aus")):
+            suggested.setdefault("off_option", guess)
+        if guess := _guess(self.hass, entity, ("neutral", "on", "ein")):
+            suggested.setdefault("on_option", guess)
+        return self.async_show_form(
+            step_id="options",
+            data_schema=self.add_suggested_values_to_schema(
+                vol.Schema(_options_fields(self.hass, entity)), suggested
+            ),
         )

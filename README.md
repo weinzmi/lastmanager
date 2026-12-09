@@ -2,7 +2,7 @@
 
 Hält den 15-Minuten-Mittelwert des Netzbezugs unter einer Grenze (Standard 10 kW),
 indem Verbraucher nach einer Prioritätenliste gedrosselt, abgeschaltet oder am Start
-gehindert werden. Version 0.3.1, getestet in Simulation und mit Home Assistant 2026.12.1
+gehindert werden. Version 0.4.0, getestet in Simulation und mit Home Assistant 2026.12.1
 mit Platzhalter-Entitäten, **noch nicht mit echter Hardware**.
 
 ## Voraussetzung
@@ -78,10 +78,28 @@ Auf der Integrationsseite *Batteriespeicher hinzufügen*, danach den Schalter
 - Vor dem Eingriff werden alle veränderten Einstellungen gesichert und danach
   zurückgestellt, auch beim Neuladen und beim Herunterfahren von Home Assistant.
 
-**Wechselrichter-Einstellungen (Schritt 2)**
-Für jede Entität trägst du den Wert ein, den sie beim Peak Shaving haben soll. Leer =
-unverändert. Bei Schaltern `on`/`off`, bei `select` den exakten Optionswert.
-`max charge current` und `max grid charge current` werden nicht benötigt.
+**Wechselrichter-Einstellungen (Schritte 2 und 3)**
+Schritt 2: Du wählst, welche Entitäten der Lastmanager ändern darf (leer = nie anfassen).
+Schritt 3: Für jede wählst du den Wert **aus einer Liste, die direkt von der Entität
+kommt** (bei Schaltern Ein/Aus). Nichts muss getippt werden. Aus dem Haus nicht
+benötigte Entitäten (max. Lade-/Netzladestrom) lässt du weg.
+
+**Wie die Werte gesetzt werden (Abhängigkeiten)**
+- Feste Reihenfolge: zuerst Entladestrom begrenzen, dann Solar-/Ausgangs-Priorität, dann
+  PV-Lader, dann Entlade-Freigaben, zuletzt Netzeinspeisung. So setzt eine Prioritätsänderung
+  die Freigaben nicht hinterher zurück.
+- Nach **jeder** Änderung wartet der Lastmanager bis zu 30 s, bis die Entität den neuen Wert
+  zeigt (der Wechselrichter bestätigt oft erst nach Sekunden).
+- Danach werden **alle** Werte noch einmal geprüft und bei Abweichung erneut gesetzt, bis ein
+  Durchlauf nichts mehr ändert (höchstens 4 Durchläufe). Setzt eine Einstellung eine andere
+  zurück, wird das also repariert.
+- Während die Batterie eingreift, wird das jede Minute kontrolliert (es wird nur geschrieben,
+  was abweicht).
+- Klappt etwas nicht, schaltet der Lastmanager „Batterie nutzen“ ab, stellt alles zurück und
+  schickt eine Nachricht. Gelingt auch das Zurückstellen nicht, versucht er es jede Minute
+  erneut und meldet es.
+- Zurückgestellt wird in umgekehrter Wichtigkeit: Prioritäten und Freigaben zuerst, die
+  Strombegrenzung zuletzt, ebenfalls mit Bestätigung und Prüfung.
 
 **Unbedingt prüfen**
 - Welche Kombination bei deinem Wechselrichter wirklich die Hauslast deckt. Versorgt er

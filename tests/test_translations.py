@@ -8,7 +8,25 @@ sys.path.insert(0, str(ROOT))
 from custom_components.lastmanager import config_flow as cf  # noqa: E402
 
 T = json.loads((ROOT / "custom_components/lastmanager/strings.json").read_text())
+class _State:
+    state = "x"
+    attributes = {"options": ["a", "b"]}
+
+
+class _Hass:
+    class states:  # noqa: N801
+        @staticmethod
+        def get(_entity):
+            return _State()
+
+
+_ALL = {f"{k}_entity": f"select.{k}" for k in cf.SETTINGS}
+_ALL["ac_charger_entity"] = "select.ac"
+
 FORMS = {
+    ("battery", "values"): __import__("voluptuous").Schema(
+        cf._values_fields(_Hass, _ALL)
+    ),
     ("config", "user"): cf.MAIN,
     ("config", "reconfigure"): cf.MAIN,
     ("battery", "user"): cf.BATTERY,
@@ -18,6 +36,9 @@ FORMS = {
 for kind in ("range", "switch", "appliance"):
     for step in ("user", "reconfigure"):
         FORMS[(kind, step)] = cf._device_schema(kind)
+    FORMS[(kind, "options")] = __import__("voluptuous").Schema(
+        cf._options_fields(_Hass, "select.x")
+    )
 
 
 def test_every_field_is_labelled_and_explained():
