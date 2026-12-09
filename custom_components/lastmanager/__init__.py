@@ -40,6 +40,11 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     saved = await store.async_load() or {}
     for sid, item in saved.get("devices", {}).items():
         mem, cfg = item["memory"], item["config"]
+        snapshot = item.get("snapshot", {})
+        if "settings" in snapshot:
+            await async_execute(hass, cfg, Action(sid, "bat_stop"), snapshot)
+        if "charger" in snapshot:
+            await async_execute(hass, cfg, Action(sid, "charge_on"), snapshot)
         if mem.get("restore_a") is not None:
             await async_execute(hass, cfg, Action(sid, "amps", mem["restore_a"]))
         if mem.get("shed_off"):

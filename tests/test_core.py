@@ -145,6 +145,13 @@ def test_failsafe_goes_to_minimum():
     assert [(a.cmd, a.value) for a in acts] == [("amps", 6)]
 
 
+def test_no_false_shedding_at_end_of_window():
+    w = Window()
+    for t in range(900, 1800, 5):
+        w.add(t, 9300)  # dauerhaft knapp unter dem Ziel
+        assert w.allowed(t, TARGET) >= 9300, t
+
+
 def test_window_average():
     w = Window()
     results = [w.add(900 + i, 4000 if i < 450 else 8000) for i in range(0, 901, 5)]

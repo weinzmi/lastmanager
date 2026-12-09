@@ -3,7 +3,7 @@ from homeassistant.components.sensor import (
     SensorEntity,
     SensorStateClass,
 )
-from homeassistant.const import UnitOfPower
+from homeassistant.const import UnitOfEnergy, UnitOfPower
 
 from .entity import LastmanagerEntity
 
@@ -24,9 +24,48 @@ VALUES = {
 
 async def async_setup_entry(hass, entry, async_add_entities):
     manager = entry.runtime_data
-    async_add_entities(
-        [PowerSensor(manager, key) for key in VALUES] + [StatusSensor(manager)]
-    )
+    sensors = [PowerSensor(manager, key) for key in VALUES]
+    sensors.append(StatusSensor(manager))
+    if manager.battery():
+        sensors += [BatteryEnergy(manager), BatteryLimit(manager)]
+    async_add_entities(sensors)
+
+
+class BatteryEnergy(LastmanagerEntity, SensorEntity):
+    """Energie oberhalb des Mindest-SoC."""
+
+    _attr_device_class = SensorDeviceClass.ENERGY_STORAGE
+    _attr_native_unit_of_measurement = UnitOfEnergy.KILO_WATT_HOUR
+
+    def __init__(self, manager):
+        super().__init__(manager, "battery_energy")
+
+    @property
+    def native_value(self):
+        device, _ = self.manager.battery()
+        state = self.hass.states.get(
+            self.manager.configs[device.id]["soc_entity"]
+        )
+        try:
+            soc = float(state.state)
+        except (AttributeError, ValueError):
+            return None
+        return round(max(soc - device.min_soc, 0) / 100 * device.capacity_kwh, 1)
+
+
+class BatteryLimit(LastmanagerEntity, SensorEntity):
+    """Vom Regler freigegebene Entladeleistung (0 = greift nicht ein)."""
+
+    _attr_device_class = SensorDeviceClass.POWER
+    _attr_native_unit_of_measurement = UnitOfPower.KILO_WATT
+
+    def __init__(self, manager):
+        super().__init__(manager, "battery_limit")
+
+    @property
+    def native_value(self):
+        device, memory = self.manager.battery()
+        return round((memory.bat_a or 0) * device.volt / 1000, 2)
 
 
 class PowerSensor(LastmanagerEntity, SensorEntity):
@@ -45,7 +84,7 @@ class PowerSensor(LastmanagerEntity, SensorEntity):
 
 class StatusSensor(LastmanagerEntity, SensorEntity):
     _attr_device_class = SensorDeviceClass.ENUM
-    _attr_options = ["start", "ok", "begrenzt", "ueberlast", "keine_messung", "aus"]
+    _attr_options = ["start", "ok", "begrenzt", "ueberlast", "keine_messung", "aus", "netzausfall"]
 
     def __init__(self, manager):
         super().__init__(manager, "status")

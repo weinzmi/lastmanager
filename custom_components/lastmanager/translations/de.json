@@ -7,7 +7,13 @@
           "grid_sensor": "Netzbezug (aktuelle Leistung, W oder kW)",
           "invert": "Vorzeichen umkehren (Bezug ist negativ)",
           "limit_kw": "Grenze für den 15-Minuten-Mittelwert",
-          "margin_kw": "Sicherheitsabstand zur Grenze"
+          "margin_kw": "Sicherheitsabstand zur Grenze",
+          "mode_entity": "Netzausfall erkennen: Betriebsmodus des Wechselrichters (leer = aus)",
+          "normal_value": "Wert bei vorhandenem Netz (alles andere = Netzausfall)",
+          "outage_delay_s": "Ausfall erst nach",
+          "restore_delay_s": "Netz muss wieder stabil sein für",
+          "stagger_s": "Abstand zwischen den Freigaben der Verbraucher",
+          "notify_service": "Benachrichtigung (z. B. notify.mobile_app_iphone), optional"
         }
       },
       "reconfigure": {
@@ -16,7 +22,13 @@
           "grid_sensor": "Netzbezug (aktuelle Leistung, W oder kW)",
           "invert": "Vorzeichen umkehren (Bezug ist negativ)",
           "limit_kw": "Grenze für den 15-Minuten-Mittelwert",
-          "margin_kw": "Sicherheitsabstand zur Grenze"
+          "margin_kw": "Sicherheitsabstand zur Grenze",
+          "mode_entity": "Netzausfall erkennen: Betriebsmodus des Wechselrichters (leer = aus)",
+          "normal_value": "Wert bei vorhandenem Netz (alles andere = Netzausfall)",
+          "outage_delay_s": "Ausfall erst nach",
+          "restore_delay_s": "Netz muss wieder stabil sein für",
+          "stagger_s": "Abstand zwischen den Freigaben der Verbraucher",
+          "notify_service": "Benachrichtigung (z. B. notify.mobile_app_iphone), optional"
         }
       }
     },
@@ -47,7 +59,8 @@
             "switch_entity": "Ein/Aus-Entität (optional, erlaubt ganz abschalten)",
             "priority_off": "Priorität fürs ganz Abschalten (leer = wie oben)",
             "power_sensor": "Leistungssensor (empfohlen)",
-            "min_off_s": "Mindestzeit ausgeschaltet"
+            "min_off_s": "Mindestzeit ausgeschaltet",
+            "outage_off": "Bei Netzausfall abschalten"
           }
         },
         "reconfigure": {
@@ -65,7 +78,8 @@
             "switch_entity": "Ein/Aus-Entität (optional, erlaubt ganz abschalten)",
             "priority_off": "Priorität fürs ganz Abschalten (leer = wie oben)",
             "power_sensor": "Leistungssensor (empfohlen)",
-            "min_off_s": "Mindestzeit ausgeschaltet"
+            "min_off_s": "Mindestzeit ausgeschaltet",
+            "outage_off": "Bei Netzausfall abschalten"
           }
         }
       },
@@ -93,7 +107,8 @@
             "switch_entity": "Ein/Aus-Entität",
             "nominal_w": "Typische Leistung",
             "power_sensor": "Leistungssensor",
-            "min_off_s": "Mindestzeit ausgeschaltet"
+            "min_off_s": "Mindestzeit ausgeschaltet",
+            "outage_off": "Bei Netzausfall abschalten"
           }
         },
         "reconfigure": {
@@ -106,7 +121,8 @@
             "switch_entity": "Ein/Aus-Entität",
             "nominal_w": "Typische Leistung",
             "power_sensor": "Leistungssensor",
-            "min_off_s": "Mindestzeit ausgeschaltet"
+            "min_off_s": "Mindestzeit ausgeschaltet",
+            "outage_off": "Bei Netzausfall abschalten"
           }
         }
       },
@@ -159,6 +175,80 @@
       "abort": {
         "reconfigure_successful": "Gespeichert"
       }
+    },
+    "battery": {
+      "entry_type": "Batteriespeicher",
+      "initiate_flow": {
+        "user": "Batteriespeicher hinzufügen",
+        "reconfigure": "Batterie ändern"
+      },
+      "step": {
+        "user": {
+          "title": "Batteriespeicher",
+          "data": {
+            "name": "Name",
+            "priority": "Priorität Entladen (kleinere Zahlen werden VOR der Batterie reduziert)",
+            "priority_charge": "Priorität Netzladen stoppen",
+            "soc_entity": "Batterie SoC",
+            "power_sensor": "Batterieleistung",
+            "invert_power": "Vorzeichen umkehren (Entladen ist negativ)",
+            "current_entity": "Max. Entladestrom (Entität)",
+            "min_soc": "Mindest-SoC",
+            "capacity_kwh": "Kapazität",
+            "max_power_w": "Maximale Entladeleistung",
+            "max_a": "Maximaler Dauer-Entladestrom (Zellen/BMS)",
+            "volt": "Nennspannung der Batterie",
+            "step_a": "Schrittweite Strom",
+            "min_on_s": "Mindestdauer im Entlademodus"
+          }
+        },
+        "reconfigure": {
+          "title": "Batteriespeicher ändern",
+          "data": {
+            "name": "Name",
+            "priority": "Priorität Entladen (kleinere Zahlen werden VOR der Batterie reduziert)",
+            "priority_charge": "Priorität Netzladen stoppen",
+            "soc_entity": "Batterie SoC",
+            "power_sensor": "Batterieleistung",
+            "invert_power": "Vorzeichen umkehren (Entladen ist negativ)",
+            "current_entity": "Max. Entladestrom (Entität)",
+            "min_soc": "Mindest-SoC",
+            "capacity_kwh": "Kapazität",
+            "max_power_w": "Maximale Entladeleistung",
+            "max_a": "Maximaler Dauer-Entladestrom (Zellen/BMS)",
+            "volt": "Nennspannung der Batterie",
+            "step_a": "Schrittweite Strom",
+            "min_on_s": "Mindestdauer im Entlademodus"
+          }
+        },
+        "inverter": {
+          "title": "Wechselrichter-Einstellungen",
+          "description": "Welchen Wert soll jede Einstellung haben, während der Speicher Spitzen abfängt? Danach wird der vorherige Zustand wiederhergestellt. Bei select-Entitäten den exakten Optionswert eintragen.",
+          "data": {
+            "ac_charger_entity": "AC-Lader (Netzladen)",
+            "ac_off_value": "AC-Lader: Wert für AUS",
+            "pv_charger_entity": "PV-Lader",
+            "pv_charger_value": "PV-Lader: Wert beim Peak Shaving (leer = unverändert)",
+            "solar_priority_entity": "Solar-Priorität",
+            "solar_priority_value": "Solar-Priorität: Wert beim Peak Shaving (leer = unverändert)",
+            "feed_grid_entity": "Netzeinspeisung",
+            "feed_grid_value": "Netzeinspeisung: Wert beim Peak Shaving (leer = unverändert)",
+            "discharge_pv_entity": "Entladen bei PV",
+            "discharge_pv_value": "Entladen bei PV: Wert beim Peak Shaving (leer = unverändert)",
+            "discharge_nopv_entity": "Entladen ohne PV",
+            "discharge_nopv_value": "Entladen ohne PV: Wert beim Peak Shaving (leer = unverändert)",
+            "output_priority_entity": "Ausgangs-Priorität",
+            "output_priority_value": "Ausgangs-Priorität: Wert beim Peak Shaving (leer = unverändert)"
+          }
+        }
+      },
+      "error": {
+        "step_too_big": "Schrittweite ist größer als der erlaubte Entladestrom"
+      },
+      "abort": {
+        "only_one": "Es ist bereits eine Batterie eingerichtet",
+        "reconfigure_successful": "Gespeichert"
+      }
     }
   },
   "entity": {
@@ -180,8 +270,15 @@
           "begrenzt": "Geräte begrenzt",
           "ueberlast": "Über Budget",
           "keine_messung": "Keine Messung",
-          "aus": "Aus"
+          "aus": "Aus",
+          "netzausfall": "Netzausfall"
         }
+      },
+      "battery_energy": {
+        "name": "Batterie nutzbare Energie"
+      },
+      "battery_limit": {
+        "name": "Batterie Entladefreigabe"
       }
     },
     "switch": {
@@ -190,6 +287,9 @@
       },
       "dry_run": {
         "name": "Testmodus"
+      },
+      "use_battery": {
+        "name": "Batterie nutzen"
       }
     },
     "number": {

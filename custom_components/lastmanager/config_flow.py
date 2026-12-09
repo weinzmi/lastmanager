@@ -12,6 +12,15 @@ from homeassistant.config_entries import (
 from homeassistant.core import callback
 from homeassistant.helpers import selector as sel
 
+from .battery import SETTINGS
+from .const import (
+    CONF_MODE,
+    CONF_NORMAL,
+    CONF_NOTIFY,
+    CONF_OUTAGE_DELAY,
+    CONF_RESTORE_DELAY,
+    CONF_STAGGER,
+)
 from .const import CONF_GRID, CONF_INVERT, CONF_LIMIT, CONF_MARGIN, DOMAIN
 
 
@@ -32,6 +41,12 @@ MAIN = vol.Schema(
         vol.Required(CONF_INVERT, default=False): sel.BooleanSelector(),
         vol.Required(CONF_LIMIT, default=10): _num(2, 30, 0.1, "kW"),
         vol.Required(CONF_MARGIN, default=0.5): _num(0, 3, 0.1, "kW"),
+        vol.Optional(CONF_MODE): _entity("sensor", "select"),
+        vol.Required(CONF_NORMAL, default="Hybrid"): sel.TextSelector(),
+        vol.Required(CONF_OUTAGE_DELAY, default=10): _num(0, 600, 1, "s"),
+        vol.Required(CONF_RESTORE_DELAY, default=300): _num(0, 3600, 30, "s"),
+        vol.Required(CONF_STAGGER, default=300): _num(0, 3600, 30, "s"),
+        vol.Optional(CONF_NOTIFY): sel.TextSelector(),
     }
 )
 
@@ -70,6 +85,7 @@ def _device_schema(kind: str) -> vol.Schema:
         }
     else:
         fields[vol.Required("min_off_s", default=300)] = _num(30, 3600, 30, "s")
+        fields[vol.Required("outage_off", default=True)] = sel.BooleanSelector()
     # nur relevant, wenn zum Schalten eine select-Entität gewählt wird
     fields[vol.Required("off_option", default="Off")] = sel.TextSelector()
     fields[vol.Required("on_option", default="Neutral")] = sel.TextSelector()
@@ -100,7 +116,106 @@ class LastmanagerConfigFlow(ConfigFlow, domain=DOMAIN):
             "range": DeviceFlow,
             "switch": DeviceFlow,
             "appliance": DeviceFlow,
+            "battery": BatteryFlow,
         }
+
+
+BATTERY = vol.Schema(
+    {
+        vol.Required("name", default="Batterie"): sel.TextSelector(),
+        vol.Required("priority", default=25): _num(1, 999),
+        vol.Required("priority_charge", default=5): _num(1, 999),
+        vol.Required("soc_entity"): _entity("sensor", "number"),
+        vol.Required("power_sensor"): _entity("sensor"),
+        vol.Required("invert_power", default=False): sel.BooleanSelector(),
+        vol.Required("current_entity"): _entity("number", "input_number", "select"),
+        vol.Required("min_soc", default=30): _num(5, 95, 1, "%"),
+        vol.Required("capacity_kwh", default=20): _num(1, 200, 0.1, "kWh"),
+        vol.Required("max_power_w", default=6000): _num(500, 30000, 100, "W"),
+        vol.Required("max_a", default=100): _num(5, 500, 1, "A"),
+        vol.Required("volt", default=51.2): _num(12, 1000, 0.1, "V"),
+        vol.Required("step_a", default=5): _num(1, 50, 1, "A"),
+        vol.Required("min_on_s", default=300): _num(60, 3600, 30, "s"),
+    }
+)
+
+# Vorgabewerte beim Entladen; leer = Einstellung bleibt unverändert
+DEFAULT_VALUES = {"discharge_pv": "on", "discharge_nopv": "on"}
+
+
+def _inverter_schema() -> vol.Schema:
+    domains = ("switch", "input_boolean", "select")
+    fields: dict = {
+        vol.Optional("ac_charger_entity"): _entity(*domains),
+        vol.Optional(
+            "ac_off_value", description={"suggested_value": "off"}
+        ): sel.TextSelector(),
+    }
+    for key in SETTINGS:
+        fields[vol.Optional(f"{key}_entity")] = _entity(*domains)
+        fields[
+            vol.Optional(
+                f"{key}_value",
+                description={"suggested_value": DEFAULT_VALUES.get(key, "")},
+            )
+        ] = sel.TextSelector()
+    return vol.Schema(fields)
+
+
+class BatteryFlow(ConfigSubentryFlow):
+    """Zwei Schritte: Speicher, dann Wechselrichter-Einstellungen."""
+
+    _data: dict
+
+    def _check(self, data: dict) -> dict:
+        cap = min(data["max_a"], data["max_power_w"] / data["volt"])
+        return {"base": "step_too_big"} if cap < data["step_a"] else {}
+
+    async def async_step_user(self, user_input=None) -> SubentryFlowResult:
+        if any(
+            s.subentry_type == "battery" for s in self._get_entry().subentries.values()
+        ):
+            return self.async_abort(reason="only_one")
+        errors = {}
+        if user_input is not None and not (errors := self._check(user_input)):
+            self._data = user_input
+            return await self.async_step_inverter()
+        return self.async_show_form(
+            step_id="user",
+            data_schema=self.add_suggested_values_to_schema(BATTERY, user_input or {}),
+            errors=errors,
+        )
+
+    async def async_step_reconfigure(self, user_input=None) -> SubentryFlowResult:
+        errors = {}
+        if user_input is not None and not (errors := self._check(user_input)):
+            self._data = user_input
+            return await self.async_step_inverter()
+        return self.async_show_form(
+            step_id="reconfigure",
+            data_schema=self.add_suggested_values_to_schema(
+                BATTERY, user_input or self._get_reconfigure_subentry().data
+            ),
+            errors=errors,
+        )
+
+    async def async_step_inverter(self, user_input=None) -> SubentryFlowResult:
+        schema = _inverter_schema()
+        if user_input is not None:
+            data = {**self._data, **user_input}
+            if self.source == "reconfigure":
+                return self.async_update_and_abort(
+                    self._get_entry(),
+                    self._get_reconfigure_subentry(),
+                    title=data["name"],
+                    data=data,
+                )
+            return self.async_create_entry(title=data["name"], data=data)
+        if self.source == "reconfigure":
+            schema = self.add_suggested_values_to_schema(
+                schema, self._get_reconfigure_subentry().data
+            )
+        return self.async_show_form(step_id="inverter", data_schema=schema)
 
 
 class DeviceFlow(ConfigSubentryFlow):

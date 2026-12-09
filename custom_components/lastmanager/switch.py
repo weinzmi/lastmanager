@@ -5,9 +5,10 @@ from .entity import LastmanagerEntity
 
 async def async_setup_entry(hass, entry, async_add_entities):
     manager = entry.runtime_data
-    async_add_entities(
-        [FlagSwitch(manager, "enabled"), FlagSwitch(manager, "dry_run")]
-    )
+    keys = ["enabled", "dry_run"]
+    if manager.battery():
+        keys.append("use_battery")
+    async_add_entities([FlagSwitch(manager, key) for key in keys])
 
 
 class FlagSwitch(LastmanagerEntity, SwitchEntity):

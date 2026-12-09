@@ -2,7 +2,7 @@
 
 Hält den 15-Minuten-Mittelwert des Netzbezugs unter einer Grenze (Standard 10 kW),
 indem Verbraucher nach einer Prioritätenliste gedrosselt, abgeschaltet oder am Start
-gehindert werden. Version 0.1.0, getestet in Simulation und mit Home Assistant 2026.12.1
+gehindert werden. Version 0.3.0, getestet in Simulation und mit Home Assistant 2026.12.1
 mit Platzhalter-Entitäten, **noch nicht mit echter Hardware**.
 
 ## Voraussetzung
@@ -63,11 +63,57 @@ Ein paar Tage beobachten, dann ausschalten.
 - Fällt Home Assistant aus, bleiben abgeschaltete Geräte aus.
 - Das ist Kostenoptimierung, **kein** Überlastschutz für den Hausanschluss.
 
-## Erweiterungen (noch nicht enthalten)
-- **Batteriespeicher (6 kW, 20 kWh):** eigener Gerätetyp „Quelle“ in `core.py` mit eigener
-  Priorität in `steps()`: Entladeleistung = Defizit, begrenzt auf 6 kW, mit
-  Reserve-Ladestand für den Backup-Betrieb.
-- kWh-Zählerstand des Smartmeters zur genaueren Fensterberechnung.
+## Batteriespeicher (ab 0.2.0)
+Auf der Integrationsseite *Batteriespeicher hinzufügen*, danach den Schalter
+**Batterie nutzen** einschalten (anfangs aus).
+
+**Verhalten**
+- Reihenfolge über die Priorität. Mit 25 (Vorschlag): erst goE drosseln (10) und Auto 2
+  aus (20), dann Batterie, erst danach goE ganz aus (30). Mit 1 greift sie als Erstes ein.
+- Verbraucher mit höherer Zahl als die Batterie werden auch wieder eingeschaltet, wenn es
+  nur mit Batterieunterstützung passt.
+- Läuft Netzladen, wird es zuerst gestoppt. Nie Netzladen und Entladen gleichzeitig.
+- Entladestrom nur so hoch wie nötig, höchstens min(max. Strom, max. Leistung / Spannung).
+- Am Mindest-SoC sofort Schluss, weiter erst 3 % darüber.
+- Vor dem Eingriff werden alle veränderten Einstellungen gesichert und danach
+  zurückgestellt, auch beim Neuladen und beim Herunterfahren von Home Assistant.
+
+**Wechselrichter-Einstellungen (Schritt 2)**
+Für jede Entität trägst du den Wert ein, den sie beim Peak Shaving haben soll. Leer =
+unverändert. Bei Schaltern `on`/`off`, bei `select` den exakten Optionswert.
+`max charge current` und `max grid charge current` werden nicht benötigt.
+
+**Unbedingt prüfen**
+- Welche Kombination bei deinem Wechselrichter wirklich die Hauslast deckt. Versorgt er
+  Lasten am Netzeingang nur mit aktivierter Einspeisung, muss diese beim Peak Shaving an
+  sein. Das mit deinem Netzbetreibervertrag abgleichen.
+- Ob er `max discharge current` in diesem Modus einhält.
+- Eigene Abschaltgrenze (SoC/Spannung) im Wechselrichter bzw. BMS setzen: Stürzt Home
+  Assistant während der Entladung ab, wird erst beim nächsten Start zurückgestellt.
+- Während des Eingriffs ist der Entladestrom begrenzt. Das gilt dann auch bei einem
+  Stromausfall, bis der Regler zurückstellt (Netzmessung fehlt: nach rund 1-3 Minuten,
+  sofern Home Assistant weiterläuft).
+- Manche Wechselrichter speichern Einstellungen im Flash. Häufiges Schreiben vermeiden
+  (Schrittweite und Mindestdauer eher größer wählen).
+
+## Netzausfall (ab 0.3.0)
+In den Einstellungen der Integration (Neu konfigurieren) den Betriebsmodus des
+Wechselrichters wählen und den Wert bei vorhandenem Netz eintragen (z. B. `Hybrid`).
+Jeder andere Wert gilt als Netzausfall; ist die Entität nicht verfügbar, bleibt der
+bisherige Zustand.
+
+- Nach 10 s (einstellbar): Geräte mit „Bei Netzausfall abschalten“ (Standard bei
+  regelbaren und Ein/Aus-Verbrauchern) gehen aus, Batterie-Eingriff und Startsperren der
+  Haushaltsgeräte werden zurückgenommen, das Peak Shaving pausiert. Status: `Netzausfall`.
+- Ist das Netz 5 min (einstellbar) stabil zurück, wird ein Gerät nach dem anderen
+  freigegeben, wichtigstes zuerst, Abstand 5 min (einstellbar). Danach regelt wieder alles
+  normal. Die Wallbox startet mit dem Mindeststrom.
+- Optional: Benachrichtigungsdienst, z. B. `notify.mobile_app_iphone_55`.
+- Wird ein Gerät in der Zwischenzeit von Hand eingeschaltet, wird es nicht mehr angefasst.
+- Im Testmodus wird nur protokolliert.
+
+**go-e Wallbox:** Bei `select.go_echarger_..._frc` als „Option für AUS“ `dont_charge` und
+als „Option für EIN“ `neutral` eintragen (wie in deiner bisherigen Automation).
 
 ## Entwicklung
 `core.py` enthält die gesamte Regellogik ohne Home Assistant. Tests: `pytest tests`.

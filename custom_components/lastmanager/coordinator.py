@@ -10,13 +10,16 @@ from dataclasses import asdict, fields
 from datetime import timedelta
 
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import EVENT_HOMEASSISTANT_STOP
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
+from . import battery
 from .const import (
+    BATTERY_CMDS,
     CONF_GRID,
     CONF_INVERT,
     CONF_LIMIT,
@@ -28,6 +31,14 @@ from .const import (
     SIGNAL,
     STALE_S,
 )
+from .const import (
+    CONF_MODE,
+    CONF_NORMAL,
+    CONF_NOTIFY,
+    CONF_OUTAGE_DELAY,
+    CONF_RESTORE_DELAY,
+    CONF_STAGGER,
+)
 from .core import Action, Controller, Device, Memory, Reading, Window
 
 _LOGGER = logging.getLogger(__name__)
@@ -38,8 +49,21 @@ def store_for(hass: HomeAssistant, entry: ConfigEntry) -> Store:
     return Store(hass, 1, f"{DOMAIN}.{entry.entry_id}")
 
 
-async def async_execute(hass: HomeAssistant, cfg: dict, action: Action) -> None:
+async def async_execute(
+    hass: HomeAssistant, cfg: dict, action: Action, snapshot: dict | None = None
+) -> None:
     """Eine Aktion auf die Entitäten eines Geräts anwenden."""
+    if action.cmd in BATTERY_CMDS:
+        snapshot = {} if snapshot is None else snapshot
+        if action.cmd == "bat":
+            await battery.async_discharge(hass, cfg, snapshot, action.value)
+        elif action.cmd == "bat_stop":
+            await battery.async_stop_discharge(hass, snapshot)
+        else:
+            await battery.async_charger(
+                hass, cfg, snapshot, action.cmd == "charge_on"
+            )
+        return
     if action.cmd == "amps":
         entity = cfg["amps_entity"]
         domain = entity.split(".")[0]
@@ -78,6 +102,8 @@ class Manager:
         self.window = Window()
         self.enabled = True
         self.dry_run = True  # erst beobachten, dann scharf schalten
+        self.use_battery = False
+        self.snapshots: dict[str, dict] = {}  # Wechselrichter-Zustand vorher
         self.month = ""
         self.month_peak = 0.0
         self.status = "start"
@@ -85,8 +111,11 @@ class Manager:
         self.last_action = ""
         self._lock = asyncio.Lock()
         self._missing_since: float | None = None
+        self._normal_since: float | None = None
+        self._abnormal_since: float | None = None
         self._logged: dict[str, tuple] = {}
         self._unsub = None
+        self._unsub_stop = None
 
     @property
     def target_w(self) -> float:
@@ -97,6 +126,7 @@ class Manager:
         saved = await self.store.async_load() or {}
         self.enabled = saved.get("enabled", True)
         self.dry_run = saved.get("dry_run", True)
+        self.use_battery = saved.get("use_battery", False)
         self.month = saved.get("month", "")
         self.month_peak = saved.get("month_peak", 0.0)
         if win := saved.get("window"):
@@ -112,6 +142,8 @@ class Manager:
             for key in ("priority", "priority_off"):
                 if values.get(key) is not None:
                     values[key] = int(values[key])
+            if values.get("priority_charge") is not None:
+                values["priority_charge"] = int(values["priority_charge"])
             values["can_off"] = bool(cfg.get("switch_entity"))
             devices.append(Device(id=sid, kind=sub.subentry_type, **values))
 
@@ -119,9 +151,19 @@ class Manager:
         for sid, item in saved.get("devices", {}).items():
             mem = Memory(**item["memory"])
             mem.idle_since = None
+            snapshot = item.get("snapshot", {})
             if sid in self.configs:
                 memory[sid] = mem
+                self.snapshots[sid] = snapshot
                 continue
+            if "settings" in snapshot:
+                await self._safe_execute(
+                    item["config"], Action(sid, "bat_stop"), snapshot
+                )
+            if "charger" in snapshot:
+                await self._safe_execute(
+                    item["config"], Action(sid, "charge_on"), snapshot
+                )
             # Gerät wurde gelöscht, während es abgeschaltet/gedrosselt war
             cfg = item["config"]
             if mem.restore_a is not None:
@@ -129,6 +171,18 @@ class Manager:
             if mem.shed_off:
                 await self._safe_execute(cfg, Action(sid, "on"))
         self.controller = Controller(devices, memory)
+        self.controller.use_battery = self.use_battery
+        self.controller.outage = saved.get("outage", False)
+        self.controller.stagger_s = self.entry.data.get(CONF_STAGGER, 300)
+        if any(m.outage for m in memory.values()):
+            # nach einem Neustart nicht sofort alles wieder einschalten
+            self.controller.next_restore = time.time() + 60
+        # nach einem Absturz nicht im Entlademodus weiterlaufen
+        for mem in self.controller.memory.values():
+            mem.bat_a = None
+        self._unsub_stop = self.hass.bus.async_listen_once(
+            EVENT_HOMEASSISTANT_STOP, self._async_on_ha_stop
+        )
 
         self._unsub = async_track_time_interval(
             self.hass, self.async_tick, timedelta(seconds=INTERVAL_S)
@@ -137,18 +191,55 @@ class Manager:
     async def async_stop(self) -> None:
         if self._unsub:
             self._unsub()
+        if self._unsub_stop:
+            self._unsub_stop()
+            self._unsub_stop = None
+        await self._async_halt()
+
+    async def _async_on_ha_stop(self, _event) -> None:
+        self._unsub_stop = None
+        if self._unsub:
+            self._unsub()
+            self._unsub = None
+        await self._async_halt()
+
+    async def _async_halt(self) -> None:
+        """Entladung beenden, bevor niemand mehr aufpasst."""
         async with self._lock:
+            for mem in self.controller.memory.values():
+                mem.bat_a = None
+                mem.charge_stopped = False
+            await self._finish_battery()
             await self.store.async_save(self._data())
+
+    async def _finish_battery(self) -> None:
+        """Offene Rückstellungen (auch fehlgeschlagene) nachholen."""
+        for sid, snapshot in self.snapshots.items():
+            mem = self.controller.memory[sid]
+            if "settings" in snapshot and mem.bat_a is None:
+                await self._safe_execute(
+                    self.configs[sid], Action(sid, "bat_stop"), snapshot
+                )
+            if "charger" in snapshot and not mem.charge_stopped:
+                await self._safe_execute(
+                    self.configs[sid], Action(sid, "charge_on"), snapshot
+                )
 
     def _data(self) -> dict:
         return {
             "enabled": self.enabled,
             "dry_run": self.dry_run,
+            "use_battery": self.use_battery,
+            "outage": self.controller.outage,
             "month": self.month,
             "month_peak": self.month_peak,
             "window": dict(self.window.__dict__),
             "devices": {
-                sid: {"memory": asdict(m), "config": self.configs[sid]}
+                sid: {
+                    "memory": asdict(m),
+                    "config": self.configs[sid],
+                    "snapshot": self.snapshots.get(sid, {}),
+                }
                 for sid, m in self.controller.memory.items()
                 if sid in self.configs
             },
@@ -165,7 +256,26 @@ class Manager:
             value *= 1000
         return value
 
+    def _battery_reading(self, cfg: dict) -> Reading:
+        power = self._power(cfg["power_sensor"])
+        if power is not None and cfg.get("invert_power"):
+            power = -power
+        reading = Reading(
+            power_w=power, charger_on=battery.is_charger_on(self.hass, cfg)
+        )
+        state = self.hass.states.get(cfg["soc_entity"])
+        try:
+            reading.soc = float(state.state)
+        except (AttributeError, ValueError):
+            reading.available = False
+        current = self.hass.states.get(cfg["current_entity"])
+        if power is None or current is None or current.state in BAD:
+            reading.available = False
+        return reading
+
     def _reading(self, cfg: dict) -> Reading:
+        if "soc_entity" in cfg:
+            return self._battery_reading(cfg)
         reading = Reading(power_w=self._power(cfg.get("power_sensor")))
         if entity := cfg.get("switch_entity"):
             state = self.hass.states.get(entity)
@@ -195,9 +305,11 @@ class Manager:
             value = -value
         return value
 
-    async def _safe_execute(self, cfg: dict, action: Action) -> None:
+    async def _safe_execute(
+        self, cfg: dict, action: Action, snapshot: dict | None = None
+    ) -> None:
         try:
-            await async_execute(self.hass, cfg, action)
+            await async_execute(self.hass, cfg, action, snapshot)
         except Exception:  # ein defektes Gerät darf die Regelung nicht stoppen
             _LOGGER.exception("Schalten von %s fehlgeschlagen", cfg.get("name"))
 
@@ -209,6 +321,13 @@ class Manager:
                 continue
             self._logged[action.device_id] = key
             text = f"{cfg['name']}: {action.cmd}"
+            if action.cmd in BATTERY_CMDS:
+                text = f"{cfg['name']}: " + {
+                    "bat": "entladen mit max.",
+                    "bat_stop": "Entladung beenden",
+                    "charge_off": "Netzladen aus",
+                    "charge_on": "Netzladen wieder ein",
+                }[action.cmd]
             if action.value is not None:
                 text += f" {action.value:g} A"
             text += f" ({action.reason})"
@@ -220,21 +339,37 @@ class Manager:
                 EVENT, {"device": cfg["name"], "text": text, "test": dry}
             )
             if not dry:
-                await self._safe_execute(cfg, action)
+                await self._safe_execute(
+                    cfg, action, self.snapshots.setdefault(action.device_id, {})
+                )
+                if action.reason == "Netz wieder da" and action.cmd == "on":
+                    await self._notify_user(
+                        f"Netz wieder da: {cfg['name']} wird wieder geladen"
+                    )
 
     async def async_tick(self, _now=None) -> None:
         if self._lock.locked():
             return
         async with self._lock:
             await self._tick(time.time())
+            await self._finish_battery()
         self._notify()
 
     async def _tick(self, now: float) -> None:
         readings = {sid: self._reading(cfg) for sid, cfg in self.configs.items()}
-        grid = self._grid()
 
         # Im Testmodus auf einer Kopie rechnen: nichts gilt als geschaltet
         controller = deepcopy(self.controller) if self.dry_run else self.controller
+
+        if self.enabled:
+            await self._handle_outage(now, controller, readings)
+        if controller.outage:
+            self.status = "netzausfall"
+            self.allowed = None
+            self.window = Window()  # Ausfallwerte nicht in die Statistik
+            self.store.async_delay_save(self._data, 10)
+            return
+        grid = self._grid()
 
         if grid is None:
             self.status = "keine_messung"
@@ -264,10 +399,7 @@ class Manager:
                 self.controller.calm_since = controller.calm_since
                 self.controller.last_action = controller.last_action
             await self._apply(actions, self.dry_run)
-            limited = any(
-                m.shed_off or m.restore_a is not None
-                for m in self.controller.memory.values()
-            )
+            limited = bool(self.limited_devices())
             if grid > self.allowed:
                 self.status = "ueberlast"
             elif limited:
@@ -275,6 +407,55 @@ class Manager:
             else:
                 self.status = "ok"
         self.store.async_delay_save(self._data, 10)
+
+    async def _handle_outage(
+        self, now: float, controller: Controller, readings: dict[str, Reading]
+    ) -> None:
+        cfg = self.entry.data
+        entity = cfg.get(CONF_MODE)
+        state = self.hass.states.get(entity) if entity else None
+        if state is None or state.state in BAD:
+            return  # unbekannt: Zustand beibehalten
+        normal = str(cfg.get(CONF_NORMAL, "Hybrid")).strip().lower()
+        want = None
+        if state.state.strip().lower() == normal:
+            self._abnormal_since = None
+            self._normal_since = self._normal_since or now
+            if now - self._normal_since >= cfg.get(CONF_RESTORE_DELAY, 300):
+                want = False
+        else:
+            self._normal_since = None
+            self._abnormal_since = self._abnormal_since or now
+            if now - self._abnormal_since >= cfg.get(CONF_OUTAGE_DELAY, 10):
+                want = True
+        if want is None or want == controller.outage:
+            return
+        await self._apply(controller.set_outage(want, now, readings), self.dry_run)
+        if self.dry_run:
+            return
+        if want:
+            await self._notify_user(
+                "Netzausfall: E-Autos werden nicht geladen, Peak Shaving pausiert"
+            )
+        else:
+            await self._notify_user(
+                "Netz wieder da: Verbraucher werden nacheinander freigegeben"
+            )
+
+    async def _notify_user(self, text: str) -> None:
+        self.hass.bus.async_fire(EVENT, {"device": "Netz", "text": text, "test": False})
+        service = (self.entry.data.get(CONF_NOTIFY) or "").strip()
+        if not service:
+            return
+        domain, _, name = service.partition(".")
+        if not name:
+            domain, name = "notify", service
+        try:
+            await self.hass.services.async_call(
+                domain, name, {"message": text}, blocking=True
+            )
+        except Exception:
+            _LOGGER.exception("Benachrichtigung fehlgeschlagen")
 
     async def async_set_flag(self, name: str, value: bool) -> None:
         async with self._lock:
@@ -286,6 +467,11 @@ class Manager:
                 await self._apply(self.controller.release(), False)
             self._logged.clear()
             setattr(self, name, value)
+            self.controller.use_battery = self.use_battery
+            if name == "use_battery" and not value:
+                actions = self.controller._guard_battery({})
+                await self._apply(actions, self.dry_run)
+                await self._finish_battery()
             await self.store.async_save(self._data())
         self._notify()
 
@@ -293,8 +479,21 @@ class Manager:
         return [
             self.configs[sid]["name"]
             for sid, m in self.controller.memory.items()
-            if sid in self.configs and (m.shed_off or m.restore_a is not None)
+            if sid in self.configs
+            and (
+                m.shed_off
+                or m.restore_a is not None
+                or m.bat_a is not None
+                or m.charge_stopped
+            )
         ]
+
+    def battery(self):
+        """(Gerät, Memory) der Batterie oder None."""
+        for device in self.controller.devices.values():
+            if device.kind == "battery":
+                return device, self.controller.memory[device.id]
+        return None
 
     @callback
     def _notify(self) -> None:
