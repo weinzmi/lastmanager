@@ -136,5 +136,33 @@ Automation). Diese Felder sind nur für Auswahl-Entitäten, bei normalen Schalte
 ohne Wirkung. Haushaltsgeräte werden bei Netzausfall nicht abgeschaltet (nur ihre Sperre
 wird aufgehoben), darum haben sie dort keine Einstellung.
 
+## Dashboard-Karte (ab 0.5.0)
+
+Die Integration bringt eine eigene Lovelace-Karte mit. Sie wird automatisch
+im Frontend registriert, ein Eintrag unter „Ressourcen" ist **nicht** nötig.
+Nach dem Update Home Assistant neu starten und den Browser hart neu laden
+(Strg+F5, in der App: Cache leeren).
+
+Karte hinzufügen: Dashboard bearbeiten → Karte hinzufügen → „Manuell":
+
+```yaml
+type: custom:lastmanager-card
+layout: cockpit      # cockpit | timeline | compact
+```
+
+| Layout | Gedacht für |
+|---|---|
+| `cockpit` | Vollbild-Übersicht: Tacho, Verlauf der letzten Stunde, Geräte, „Als Nächstes", letzte Aktionen, Viertelstunden-Spitzen |
+| `timeline` | Zeitstrahl: unten die vergangenen Aktionen, oben mit Countdown, was als Nächstes geplant ist |
+| `compact` | Eine schmale Karte: Status, Auslastungsbalken, Geräte-Chips, nächster Schritt, letzte Aktion |
+
+Optionen: `title` (Überschrift) und `entity` (nur nötig, falls die Karte den
+Sensor „Dashboard-Daten" nicht selbst findet).
+
+Die Karte zeigt auch Pausen (Regelung aus, Testbetrieb, Netzausfall, Batterie
+aus) und geplante Abläufe: Ende der Viertelstunde, frühestes Wiedereinschalten
+abgeschalteter Geräte, Hochregeln gedrosselter Geräte, Ende des
+Netzausfall-Modus, nächste Prüfung der Wechselrichter-Einstellungen.
+
 ## Entwicklung
 `core.py` enthält die gesamte Regellogik ohne Home Assistant. Tests: `pytest tests`.

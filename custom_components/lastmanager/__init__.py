@@ -2,15 +2,49 @@
 
 from __future__ import annotations
 
+import logging
+from pathlib import Path
+
+from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.setup import async_when_setup
 
 from .const import PLATFORMS
 from .coordinator import Manager, async_execute, store_for
 from .core import Action
 
+_LOGGER = logging.getLogger(__name__)
+CARD_URL = "/lastmanager_static/lastmanager-card.js"
+CARD_KEY = "lastmanager_card_registered"
+
+
+async def _register_card(hass: HomeAssistant) -> None:
+    """Karte automatisch im Frontend bekannt machen (kein Ressourcen-Eintrag nötig)."""
+    if hass.data.get(CARD_KEY) or getattr(hass, "http", None) is None:
+        return
+    try:
+        from homeassistant.components.frontend import add_extra_js_url
+
+        card = Path(__file__).parent / "www" / "lastmanager-card.js"
+        await hass.http.async_register_static_paths(
+            [StaticPathConfig(CARD_URL, str(card), False)]
+        )
+        url = f"{CARD_URL}?v={int(card.stat().st_mtime)}"
+        hass.data[CARD_KEY] = True
+        if "frontend" in hass.config.components:
+            add_extra_js_url(hass, url)
+        else:  # Frontend startet erst später
+            async def _later(hass_: HomeAssistant, _component: str) -> None:
+                add_extra_js_url(hass_, url)
+
+            async_when_setup(hass, "frontend", _later)
+    except Exception:  # Karte ist optional, die Regelung darf nie daran scheitern
+        _LOGGER.warning("Lastmanager-Karte konnte nicht registriert werden", exc_info=True)
+
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    await _register_card(hass)
     manager = Manager(hass, entry)
     await manager.async_start()
     entry.runtime_data = manager

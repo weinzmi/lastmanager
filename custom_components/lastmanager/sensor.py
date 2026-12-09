@@ -26,6 +26,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
     manager = entry.runtime_data
     sensors = [PowerSensor(manager, key) for key in VALUES]
     sensors.append(StatusSensor(manager))
+    sensors.append(DashboardSensor(manager))
     if manager.battery():
         sensors += [BatteryEnergy(manager), BatteryLimit(manager)]
     async_add_entities(sensors)
@@ -99,3 +100,23 @@ class StatusSensor(LastmanagerEntity, SensorEntity):
             "begrenzte_geraete": self.manager.limited_devices(),
             "letzte_aktion": self.manager.last_action,
         }
+
+
+class DashboardSensor(LastmanagerEntity, SensorEntity):
+    """Alle Daten für die Lastmanager-Karte (nicht in der Historie gespeichert)."""
+
+    _unrecorded_attributes = frozenset(
+        {"series", "hist", "devices", "log", "upcoming", "paused"}
+    )
+    _attr_entity_registry_enabled_default = True
+
+    def __init__(self, manager):
+        super().__init__(manager, "dashboard")
+
+    @property
+    def native_value(self):
+        return self.manager.status
+
+    @property
+    def extra_state_attributes(self):
+        return self.manager.dashboard()

@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
+from collections import deque
 from copy import deepcopy
 from dataclasses import asdict, fields
 from datetime import timedelta
@@ -27,6 +28,10 @@ from .const import (
     DOMAIN,
     ENFORCE_S,
     EVENT,
+    HIST_MAX,
+    LOG_MAX,
+    SERIES_MAX,
+    SERIES_S,
     FAILSAFE_S,
     INTERVAL_S,
     SIGNAL,
@@ -122,6 +127,10 @@ class Manager:
         self._finish_retry_at = 0.0
         self._restore_warned = False
         self._logged: dict[str, tuple] = {}
+        self.log: deque[dict] = deque(maxlen=LOG_MAX)
+        self.series: deque[list] = deque(maxlen=SERIES_MAX)
+        self.hist: deque[list] = deque(maxlen=HIST_MAX)
+        self._series_at = 0.0
         self._unsub = None
         self._unsub_stop = None
 
@@ -137,6 +146,8 @@ class Manager:
         self.use_battery = saved.get("use_battery", False)
         self.month = saved.get("month", "")
         self.month_peak = saved.get("month_peak", 0.0)
+        self.log.extend(saved.get("log", []))
+        self.hist.extend(saved.get("hist", []))
         if win := saved.get("window"):
             self.window.__dict__.update(win)
 
@@ -259,6 +270,8 @@ class Manager:
             "month": self.month,
             "month_peak": self.month_peak,
             "window": dict(self.window.__dict__),
+            "log": list(self.log),
+            "hist": list(self.hist),
             "devices": {
                 sid: {
                     "memory": asdict(m),
@@ -356,6 +369,7 @@ class Manager:
         for mem in self.controller.memory.values():
             mem.bat_a = None
         self.last_action = f"Batterie abgeschaltet: {why}"
+        self._log("Batterie", self.last_action, "error")
         await self._notify_user(
             "Lastmanager: Die Batterie-Funktion wurde abgeschaltet und alles wird "
             f"zurückgestellt. Grund: {why}"
@@ -401,6 +415,7 @@ class Manager:
                 text = "[Test] " + text
             self.last_action = text
             _LOGGER.info(text)
+            self._log(cfg["name"], text, action.cmd, action.value, dry)
             self.hass.bus.async_fire(
                 EVENT, {"device": cfg["name"], "text": text, "test": dry}
             )
@@ -455,7 +470,11 @@ class Manager:
             self.month, self.month_peak, finished = month, 0.0, None
         if finished is not None:
             self.month_peak = max(self.month_peak, finished)
+            self.hist.append([round(now - now % 900 - 900), round(finished)])
         self.allowed = self.window.allowed(now, self.target_w)
+        if now - self._series_at >= SERIES_S:
+            self._series_at = now
+            self.series.append([round(now), round(grid), round(self.allowed)])
 
         if not self.enabled:
             self.status = "aus"
@@ -512,7 +531,20 @@ class Manager:
                 "Netz wieder da: Verbraucher werden nacheinander freigegeben"
             )
 
+    def _log(self, device, text, cmd="info", value=None, test=False) -> None:
+        self.log.append(
+            {
+                "t": round(time.time()),
+                "device": device,
+                "text": text,
+                "cmd": cmd,
+                "value": value,
+                "test": test,
+            }
+        )
+
     async def _notify_user(self, text: str) -> None:
+        self._log("Netz", text)
         self.hass.bus.async_fire(EVENT, {"device": "Netz", "text": text, "test": False})
         service = (self.entry.data.get(CONF_NOTIFY) or "").strip()
         if not service:
@@ -544,6 +576,165 @@ class Manager:
                 await self._finish_battery(force=True)
             await self.store.async_save(self._data())
         self._notify()
+
+    def _device_view(self, now: float) -> list[dict]:
+        out = []
+        c = self.controller
+        for sid, cfg in self.configs.items():
+            dev, mem = c.devices[sid], c.memory[sid]
+            r = self._reading(cfg)
+            if mem.outage:
+                state, detail = "outage", "wartet auf Freigabe nach Netzausfall"
+            elif mem.shed_off:
+                state, detail = "off", "vom Regler abgeschaltet"
+            elif mem.pending_on:
+                state, detail = "pending", "wird wieder eingeschaltet"
+            elif mem.restore_a is not None:
+                state, detail = "limited", "gedrosselt"
+            elif mem.bat_a is not None:
+                state = "battery"
+                detail = f"entlädt mit max. {mem.bat_a:g} A"
+            elif mem.charge_stopped:
+                state, detail = "limited", "Netzladen pausiert"
+            else:
+                state, detail = "ok", "läuft normal" if r.is_on else "aus"
+            if dev.kind == "battery":
+                power = r.power_w
+            else:
+                power = r.power_w if r.is_on else 0
+            out.append(
+                {
+                    "id": sid,
+                    "name": cfg["name"],
+                    "kind": dev.kind,
+                    "priority": dev.priority,
+                    "state": state,
+                    "detail": detail,
+                    "power_w": None if power is None else round(power),
+                    "amps": r.amps,
+                    "soc": r.soc,
+                    "on": bool(r.is_on),
+                    "available": r.available,
+                }
+            )
+        return out
+
+    def _upcoming(self, now: float) -> tuple[list[dict], list[str]]:
+        """Geplante Abläufe (Zeitpunkt in s) und aktive Pausen."""
+        c, cfg = self.controller, self.entry.data
+        items: list[dict] = []
+        paused: list[str] = []
+
+        def add(t, kind, text, device=None):
+            items.append({"t": round(t), "kind": kind, "text": text, "device": device})
+
+        if not self.enabled:
+            paused.append("Regelung ist ausgeschaltet – es wird nichts begrenzt.")
+        elif self.dry_run:
+            paused.append("Testbetrieb – es wird nur protokolliert, nicht geschaltet.")
+        if c.outage:
+            paused.append("Netzausfall – Peak Shaving pausiert, E-Autos bleiben aus.")
+        if self.enabled and not self.use_battery and self.battery():
+            paused.append("Batterienutzung ist ausgeschaltet.")
+
+        if self.window.start is not None and not c.outage:
+            add(
+                self.window.start + 900,
+                "window",
+                "Neue Viertelstunde – das Budget wird neu berechnet",
+            )
+        if not c.outage and self._abnormal_since:
+            add(
+                self._abnormal_since + cfg.get(CONF_OUTAGE_DELAY, 10),
+                "outage",
+                "Netzausfall-Modus beginnt (Wechselrichter meldet Batteriebetrieb)",
+            )
+        if c.outage and self._normal_since:
+            add(
+                self._normal_since + cfg.get(CONF_RESTORE_DELAY, 300),
+                "outage",
+                "Netz stabil – Netzausfall-Modus endet, Geräte werden freigegeben",
+            )
+        if c.outage or any(m.outage for m in c.memory.values()):
+            waiting = [
+                self.configs[sid]["name"]
+                for sid, m in c.memory.items()
+                if m.outage and sid in self.configs
+            ]
+            if waiting and not c.outage:
+                add(
+                    max(c.next_restore, now),
+                    "restore",
+                    "Nächstes Gerät wird freigegeben: " + ", ".join(waiting),
+                )
+        if self._missing_since and self.enabled:
+            add(
+                self._missing_since + FAILSAFE_S,
+                "failsafe",
+                "Keine Netzmessung – Sicherheitsabschaltung greift",
+            )
+        if not c.outage and self.enabled:
+            for sid, m in c.memory.items():
+                if sid not in self.configs:
+                    continue
+                dev, name = c.devices[sid], self.configs[sid]["name"]
+                if m.shed_off and not m.pending_on:
+                    add(
+                        m.changed_at + dev.min_off_s,
+                        "restore",
+                        f"{name} darf frühestens wieder an (wenn das Budget reicht)",
+                        sid,
+                    )
+                elif m.restore_a is not None:
+                    add(
+                        m.changed_at + c.settle_s,
+                        "restore",
+                        f"{name} wird schrittweise wieder hochgeregelt (wenn Platz ist)",
+                        sid,
+                    )
+                if m.bat_a is not None:
+                    add(
+                        m.bat_since + dev.min_on_s,
+                        "battery",
+                        f"{name}: Entladebegrenzung kann frühestens enden",
+                        sid,
+                    )
+        if self._enforced and not self.dry_run:
+            add(
+                min(self._enforced.values()) + ENFORCE_S,
+                "battery",
+                "Wechselrichter-Einstellungen werden erneut geprüft",
+            )
+        items.sort(key=lambda i: i["t"])
+        return items, paused
+
+    def dashboard(self) -> dict:
+        now = time.time()
+        upcoming, paused = self._upcoming(now)
+        win = self.window
+        return {
+            "now": round(now),
+            "status": self.status,
+            "enabled": self.enabled,
+            "dry_run": self.dry_run,
+            "use_battery": self.use_battery,
+            "outage": self.controller.outage,
+            "limit_w": round(self.entry.data[CONF_LIMIT] * 1000),
+            "target_w": round(self.target_w),
+            "allowed_w": None if self.allowed is None else round(self.allowed),
+            "forecast_w": None
+            if win.start is None or self.allowed is None
+            else round(win.projected(win.last_t)),
+            "window_start": None if win.start is None else round(win.start),
+            "window_end": None if win.start is None else round(win.start + 900),
+            "month_peak_w": round(self.month_peak),
+            "series": list(self.series),
+            "hist": list(self.hist),
+            "devices": self._device_view(now),
+            "log": list(self.log)[-40:],
+            "upcoming": upcoming[:8],
+            "paused": paused,
+        }
 
     def limited_devices(self) -> list[str]:
         return [

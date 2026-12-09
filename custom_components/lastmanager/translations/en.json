@@ -457,6 +457,9 @@
       },
       "battery_limit": {
         "name": "Batterie Entladefreigabe"
+      },
+      "dashboard": {
+        "name": "Dashboard-Daten"
       }
     },
     "switch": {

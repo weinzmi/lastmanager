@@ -19,3 +19,9 @@ CONF_NOTIFY = "notify_service"
 
 SIGNAL = "lastmanager_update_{}"
 EVENT = "lastmanager_action"
+
+# Dashboard
+LOG_MAX = 80  # gespeicherte Aktionen
+SERIES_S = 10  # Abstand der Verlaufspunkte
+SERIES_MAX = 360  # = 1 Stunde
+HIST_MAX = 16  # letzte Viertelstunden (Spitzenwerte)
