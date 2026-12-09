@@ -41,6 +41,9 @@ from .const import (
     CONF_MODE,
     CONF_NORMAL,
     CONF_NOTIFY,
+    CONF_NOTIFY_LEVEL,
+    CONF_NOTIFY_SERVICES,
+    LEVELS,
     CONF_OUTAGE_DELAY,
     CONF_RESTORE_DELAY,
     CONF_STAGGER,
@@ -49,6 +52,17 @@ from .core import Action, Controller, Device, Memory, Reading, Window
 
 _LOGGER = logging.getLogger(__name__)
 BAD = ("unknown", "unavailable", "", None)
+
+
+STATUS_NAMES = {
+    "start": "Start",
+    "ok": "in Ordnung",
+    "begrenzt": "begrenzt",
+    "ueberlast": "über dem Budget",
+    "aus": "aus",
+    "keine_messung": "keine Messung",
+    "netzausfall": "Netzausfall",
+}
 
 
 def store_for(hass: HomeAssistant, entry: ConfigEntry) -> Store:
@@ -142,6 +156,8 @@ class Manager:
         self.series: deque[list] = deque(maxlen=SERIES_MAX)
         self.hist: deque[list] = deque(maxlen=HIST_MAX)
         self._series_at = 0.0
+        self._failsafe_notified = False
+        self._last_status: str | None = None
         self._unsub = None
         self._unsub_stop = None
 
@@ -273,7 +289,8 @@ class Manager:
             self._restore_warned = True
             await self._notify_user(
                 "Lastmanager: Wechselrichter-Einstellungen konnten nicht "
-                "zurückgestellt werden. Es wird weiter versucht. Bitte prüfen."
+                "zurückgestellt werden. Es wird weiter versucht. Bitte prüfen.",
+                "error",
             )
 
     def _data(self) -> dict:
@@ -329,7 +346,7 @@ class Manager:
     def _setpoint_reading(self, cfg: dict) -> Reading:
         entity = cfg["setpoint_entity"]
         state = self.hass.states.get(entity)
-        reading = Reading()
+        reading = Reading(power_w=self._power(cfg.get("power_sensor")))
         try:
             raw = (
                 state.attributes.get("temperature")
@@ -404,7 +421,8 @@ class Manager:
         self._log("Batterie", self.last_action, "error")
         await self._notify_user(
             "Lastmanager: Die Batterie-Funktion wurde abgeschaltet und alles wird "
-            f"zurückgestellt. Grund: {why}"
+            f"zurückgestellt. Grund: {why}",
+            "error",
         )
 
     async def _enforce_battery(self, now: float) -> None:
@@ -453,16 +471,28 @@ class Manager:
             self.hass.bus.async_fire(
                 EVENT, {"device": cfg["name"], "text": text, "test": dry}
             )
-            if not dry:
-                await self._safe_execute(
-                    cfg, action, self.snapshots.setdefault(action.device_id, {})
+            if dry:
+                await self._notify_user(text, "debug", log=False)
+                continue
+            ok = await self._safe_execute(
+                cfg, action, self.snapshots.setdefault(action.device_id, {})
+            )
+            if action.cmd == "bat":
+                self._enforced[action.device_id] = time.time()
+            if not ok and action.cmd not in BATTERY_CMDS:
+                await self._notify_user(
+                    f"{cfg['name']}: Schalten fehlgeschlagen ({action.cmd}). "
+                    "Bitte Gerät prüfen.",
+                    "error",
                 )
-                if action.cmd == "bat":
-                    self._enforced[action.device_id] = time.time()
-                if action.reason == "Netz wieder da" and action.cmd == "on":
-                    await self._notify_user(
-                        f"Netz wieder da: {cfg['name']} wird wieder geladen"
-                    )
+            elif ok:
+                important = action.cmd == "off" or action.reason in (
+                    "Netzausfall",
+                    "Netz wieder da",
+                )
+                await self._notify_user(
+                    text, "warning" if important else "info", log=False
+                )
 
     async def async_tick(self, _now=None) -> None:
         if self._lock.locked():
@@ -470,6 +500,7 @@ class Manager:
         async with self._lock:
             await self._tick(time.time())
             await self._finish_battery()
+            await self._notify_status()
         self._notify()
 
     async def _tick(self, now: float) -> None:
@@ -495,8 +526,18 @@ class Manager:
                 self._missing_since = now
             if self.enabled and now - self._missing_since >= FAILSAFE_S:
                 await self._apply(controller.failsafe(now, readings), self.dry_run)
+                if not self._failsafe_notified and not self.dry_run:
+                    self._failsafe_notified = True
+                    await self._notify_user(
+                        "Keine Netzmessung seit über einer Minute: regelbare "
+                        "Verbraucher wurden auf das Minimum begrenzt.",
+                        "error",
+                    )
             return
         self._missing_since = None
+        if self._failsafe_notified:
+            self._failsafe_notified = False
+            await self._notify_user("Netzmessung ist wieder da.", "info")
 
         month = dt_util.now().strftime("%Y-%m")
         finished = self.window.add(now, grid)
@@ -558,11 +599,13 @@ class Manager:
             return
         if want:
             await self._notify_user(
-                "Netzausfall: E-Autos werden nicht geladen, Peak Shaving pausiert"
+                "Netzausfall: E-Autos werden nicht geladen, Peak Shaving pausiert",
+                "warning",
             )
         else:
             await self._notify_user(
-                "Netz wieder da: Verbraucher werden nacheinander freigegeben"
+                "Netz wieder da: Verbraucher werden nacheinander freigegeben",
+                "warning",
             )
 
     def _log(self, device, text, cmd="info", value=None, test=False) -> None:
@@ -577,21 +620,67 @@ class Manager:
             }
         )
 
-    async def _notify_user(self, text: str) -> None:
-        self._log("Netz", text)
-        self.hass.bus.async_fire(EVENT, {"device": "Netz", "text": text, "test": False})
-        service = (self.entry.data.get(CONF_NOTIFY) or "").strip()
-        if not service:
-            return
-        domain, _, name = service.partition(".")
-        if not name:
-            domain, name = "notify", service
-        try:
-            await self.hass.services.async_call(
-                domain, name, {"message": text}, blocking=True
+    def _services(self) -> list[str]:
+        data = self.entry.data
+        found = data.get(CONF_NOTIFY_SERVICES)
+        if found is None and data.get(CONF_NOTIFY):  # alte Einstellung (ein Dienst)
+            found = [data[CONF_NOTIFY]]
+        out = []
+        for item in found or []:
+            item = str(item).strip()
+            if item:
+                out.append(item if "." in item else f"notify.{item}")
+        return out
+
+    def _level(self) -> int:
+        level = self.entry.data.get(CONF_NOTIFY_LEVEL, "warning")
+        return LEVELS.index(level) if level in LEVELS else 1
+
+    async def _send(self, text: str) -> int:
+        """An alle gewählten Geräte senden. Liefert die Zahl der Erfolge."""
+        sent = 0
+        for service in self._services():
+            domain, _, name = service.partition(".")
+            try:
+                await self.hass.services.async_call(
+                    domain,
+                    name,
+                    {"title": "Lastmanager", "message": text},
+                    blocking=True,
+                )
+                sent += 1
+            except Exception:
+                _LOGGER.exception("Benachrichtigung an %s fehlgeschlagen", service)
+        return sent
+
+    async def _notify_user(self, text: str, level: str = "warning", log: bool = True) -> None:
+        """Meldung ins Protokoll und, passend zum Detailgrad, aufs Handy."""
+        if log and level != "debug":
+            self._log("Netz", text, "error" if level == "error" else "info")
+        self.hass.bus.async_fire(
+            EVENT, {"device": "Netz", "text": text, "test": False, "level": level}
+        )
+        if LEVELS.index(level) <= self._level():
+            await self._send(text)
+
+    async def async_send_test(self) -> int:
+        count = await self._send(
+            "Testnachricht vom Lastmanager: Diese Meldung kam auf diesem Gerät an."
+        )
+        if not self._services():
+            _LOGGER.warning("Keine Benachrichtigungsgeräte eingestellt")
+        return count
+
+    async def _notify_status(self) -> None:
+        """Statuswechsel melden (nur im Detailgrad Debug)."""
+        old, self._last_status = self._last_status, self.status
+        if old is not None and old != self.status:
+            await self._notify_user(
+                f"Status: {STATUS_NAMES.get(old, old)} → "
+                f"{STATUS_NAMES.get(self.status, self.status)}",
+                "debug",
+                log=False,
             )
-        except Exception:
-            _LOGGER.exception("Benachrichtigung fehlgeschlagen")
 
     async def async_set_flag(self, name: str, value: bool) -> None:
         async with self._lock:

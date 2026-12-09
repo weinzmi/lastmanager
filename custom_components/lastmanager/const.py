@@ -1,5 +1,5 @@
 DOMAIN = "lastmanager"
-PLATFORMS = ["sensor", "switch", "number"]
+PLATFORMS = ["sensor", "switch", "number", "button"]
 BATTERY_CMDS = ("bat", "bat_stop", "charge_off", "charge_on")
 INTERVAL_S = 5
 ENFORCE_S = 60  # so oft wird geprüft, ob die Wechselrichter-Werte noch stimmen
@@ -15,7 +15,10 @@ CONF_NORMAL = "normal_value"
 CONF_OUTAGE_DELAY = "outage_delay_s"
 CONF_RESTORE_DELAY = "restore_delay_s"
 CONF_STAGGER = "stagger_s"
-CONF_NOTIFY = "notify_service"
+CONF_NOTIFY = "notify_service"  # alt (einzelner Dienst), wird weiter gelesen
+CONF_NOTIFY_SERVICES = "notify_services"
+CONF_NOTIFY_LEVEL = "notify_level"
+LEVELS = ("error", "warning", "info", "debug")  # von wichtig nach ausführlich
 
 SIGNAL = "lastmanager_update_{}"
 EVENT = "lastmanager_action"

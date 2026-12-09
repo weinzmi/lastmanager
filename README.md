@@ -136,6 +136,17 @@ Automation). Diese Felder sind nur für Auswahl-Entitäten, bei normalen Schalte
 ohne Wirkung. Haushaltsgeräte werden bei Netzausfall nicht abgeschaltet (nur ihre Sperre
 wird aufgehoben), darum haben sie dort keine Einstellung.
 
+## Benachrichtigungen (ab 0.7.0)
+
+In den Grundeinstellungen wählst du unter **„Benachrichtigen auf"** ein oder
+mehrere Geräte (z. B. `notify.mobile_app_iphone_55`, jedes Handy mit der
+Companion-App hat einen solchen Dienst). Der **Detailgrad** bestimmt, was
+ankommt: *Nur Fehler*, *Wichtiges* (Standard: auch Netzausfall und
+Abschaltungen), *Alle Aktionen* oder *Alles* (auch Testbetrieb und
+Statuswechsel). Mit der Taste **„Testnachricht senden"** beim Gerät
+Lastmanager prüfst du, ob die Meldung ankommt. Eine bisher eingetragene
+einzelne Adresse wird weiter verwendet, bis du die Einstellung speicherst.
+
 ## Wärmepumpen: Sollwert bei Netzausfall (ab 0.6.0)
 
 Unter „Hinzufügen" gibt es den Typ **Wärmepumpe (Sollwert bei Netzausfall)**,
@@ -144,7 +155,8 @@ für die Heizung (number-Entität der Parallelverschiebung) und die Klimaanlage
 es gibt keinen Komfortverlust. Bei Netzausfall merkt er sich den aktuellen
 Wert, setzt den von dir festgelegten Ausfallwert (z. B. Parallelverschiebung −3
 oder Klima-Soll 27 °C) und stellt den alten Wert nach der Netzrückkehr
-gestaffelt wieder her. Voraussetzung ist die Netzausfall-Erkennung in den
+gestaffelt wieder her. Optional kannst du einen Leistungssensor angeben,
+der auf der Karte angezeigt wird. Voraussetzung ist die Netzausfall-Erkennung in den
 Grundeinstellungen.
 
 ## Dashboard-Karte (ab 0.5.0)

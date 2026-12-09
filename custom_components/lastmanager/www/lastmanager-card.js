@@ -7,7 +7,7 @@
  *   entity: sensor.lastmanager_dashboard_daten   (optional, wird sonst gesucht)
  *   title: Lastmanager                       (optional)
  */
-const VERSION = "0.6.0";
+const VERSION = "0.7.0";
 
 const STATUS = {
   start: ["Startet", "info", "Der Lastmanager sammelt die ersten Messwerte."],
@@ -368,7 +368,7 @@ class LastmanagerCard extends HTMLElement {
         : d.kind === "setpoint"
           ? (d.value != null ? String(d.value).replace(".", ",") : "–")
           : fmtW(d.power_w);
-      const extra = d.kind === "battery" && d.power_w != null ? ` · ${fmtW(d.power_w)}` : d.amps != null && d.on ? ` · ${d.amps} A` : "";
+      const extra = (d.kind === "battery" || d.kind === "setpoint") && d.power_w != null ? ` · ${fmtW(d.power_w)}` : d.amps != null && d.on ? ` · ${d.amps} A` : "";
       return `<div class="tile ${tone}"><div class="n">${ico(iconOf[d.kind] || "bolt")}<span>${esc(d.name)}</span></div>
         <div class="p">${p}</div><div class="d">${esc(!d.available ? "nicht erreichbar" : d.detail)}${extra}</div></div>`;
     }).join("")}</div>`;

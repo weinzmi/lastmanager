@@ -16,7 +16,8 @@ from .battery import SETTINGS
 from .const import (
     CONF_MODE,
     CONF_NORMAL,
-    CONF_NOTIFY,
+    CONF_NOTIFY_LEVEL,
+    CONF_NOTIFY_SERVICES,
     CONF_OUTAGE_DELAY,
     CONF_RESTORE_DELAY,
     CONF_STAGGER,
@@ -35,20 +36,49 @@ def _entity(*domains):
     return sel.EntitySelector(sel.EntitySelectorConfig(domain=list(domains)))
 
 
-MAIN = vol.Schema(
-    {
-        vol.Required(CONF_GRID): _entity("sensor"),
-        vol.Required(CONF_INVERT, default=False): sel.BooleanSelector(),
-        vol.Required(CONF_LIMIT, default=10): _num(2, 30, 0.1, "kW"),
-        vol.Required(CONF_MARGIN, default=0.5): _num(0, 3, 0.1, "kW"),
-        vol.Optional(CONF_MODE): _entity("sensor", "select"),
-        vol.Required(CONF_NORMAL, default="Hybrid"): sel.TextSelector(),
-        vol.Required(CONF_OUTAGE_DELAY, default=10): _num(0, 600, 1, "s"),
-        vol.Required(CONF_RESTORE_DELAY, default=300): _num(0, 3600, 30, "s"),
-        vol.Required(CONF_STAGGER, default=300): _num(0, 3600, 30, "s"),
-        vol.Optional(CONF_NOTIFY): sel.TextSelector(),
-    }
-)
+NOTIFY_LEVELS = [
+    {"value": "error", "label": "Nur Fehler"},
+    {"value": "warning", "label": "Wichtiges (Fehler, Netzausfall, Abschaltungen)"},
+    {"value": "info", "label": "Alle Aktionen (auch Drosseln, Batterie, Sollwerte)"},
+    {"value": "debug", "label": "Alles (zusätzlich Testbetrieb und Statuswechsel)"},
+]
+
+
+def _notify_options(hass) -> list[str]:
+    names = hass.services.async_services_for_domain("notify")
+    return sorted(
+        f"notify.{n}" for n in names if n not in ("send_message", "notify")
+    )
+
+
+def _main_schema(hass) -> vol.Schema:
+    return vol.Schema(
+        {
+            vol.Required(CONF_GRID): _entity("sensor"),
+            vol.Required(CONF_INVERT, default=False): sel.BooleanSelector(),
+            vol.Required(CONF_LIMIT, default=10): _num(2, 30, 0.1, "kW"),
+            vol.Required(CONF_MARGIN, default=0.5): _num(0, 3, 0.1, "kW"),
+            vol.Optional(CONF_MODE): _entity("sensor", "select"),
+            vol.Required(CONF_NORMAL, default="Hybrid"): sel.TextSelector(),
+            vol.Required(CONF_OUTAGE_DELAY, default=10): _num(0, 600, 1, "s"),
+            vol.Required(CONF_RESTORE_DELAY, default=300): _num(0, 3600, 30, "s"),
+            vol.Required(CONF_STAGGER, default=300): _num(0, 3600, 30, "s"),
+            vol.Optional(CONF_NOTIFY_SERVICES): sel.SelectSelector(
+                sel.SelectSelectorConfig(
+                    options=_notify_options(hass),
+                    multiple=True,
+                    custom_value=True,
+                    mode=sel.SelectSelectorMode.DROPDOWN,
+                )
+            ),
+            vol.Required(CONF_NOTIFY_LEVEL, default="warning"): sel.SelectSelector(
+                sel.SelectSelectorConfig(
+                    options=NOTIFY_LEVELS, mode=sel.SelectSelectorMode.DROPDOWN
+                )
+            ),
+        }
+    )
+
 
 SWITCH_DOMAINS = ("switch", "input_boolean", "select")
 
@@ -88,6 +118,7 @@ def _device_schema(kind: str) -> vol.Schema:
                 "climate", "number", "input_number"
             ),
             vol.Required("setpoint_outage"): _num(-50, 100, 0.1),
+            vol.Optional("power_sensor"): _entity("sensor"),
         }
     else:  # appliance
         fields |= {
@@ -159,15 +190,20 @@ class LastmanagerConfigFlow(ConfigFlow, domain=DOMAIN):
     async def async_step_user(self, user_input=None):
         if user_input is not None:
             return self.async_create_entry(title="Lastmanager", data=user_input)
-        return self.async_show_form(step_id="user", data_schema=MAIN)
+        return self.async_show_form(step_id="user", data_schema=_main_schema(self.hass))
 
     async def async_step_reconfigure(self, user_input=None):
         entry = self._get_reconfigure_entry()
         if user_input is not None:
             return self.async_update_and_abort(entry, data=user_input)
+        current = dict(entry.data)
+        if CONF_NOTIFY_SERVICES not in current and current.get("notify_service"):
+            current[CONF_NOTIFY_SERVICES] = [current["notify_service"]]
         return self.async_show_form(
             step_id="reconfigure",
-            data_schema=self.add_suggested_values_to_schema(MAIN, entry.data),
+            data_schema=self.add_suggested_values_to_schema(
+                _main_schema(self.hass), current
+            ),
         )
 
     @classmethod

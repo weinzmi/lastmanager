@@ -14,7 +14,8 @@
           "outage_delay_s": "Ausfall gilt nach (Sekunden)",
           "restore_delay_s": "Netz muss wieder stabil sein für (Sekunden)",
           "stagger_s": "Abstand zwischen den Freigaben (Sekunden)",
-          "notify_service": "Benachrichtigungsdienst (optional)"
+          "notify_services": "Benachrichtigen auf (optional, mehrere möglich)",
+          "notify_level": "Detailgrad der Meldungen"
         },
         "data_description": {
           "grid_sensor": "Die Entität, die zeigt, wie viel Leistung du gerade aus dem Netz beziehst (Smartmeter, Wechselrichter oder Zähler), in W oder kW. Sie sollte sich alle paar Sekunden aktualisieren. Meldet sie 2 Minuten lang nichts, geht der Lastmanager auf Nummer sicher und drosselt die regelbaren Verbraucher.",
@@ -26,7 +27,8 @@
           "outage_delay_s": "So lange muss der Modus vom Normalwert abweichen, bevor ein Netzausfall angenommen wird. Verhindert Fehlalarme bei kurzem Umschalten. Standard: 10.",
           "restore_delay_s": "So lange muss das Netz wieder da sein, bevor die abgeschalteten Verbraucher freigegeben werden. Standard: 300 (= 5 Minuten).",
           "stagger_s": "Nach einem Ausfall werden die Verbraucher nacheinander eingeschaltet, nicht alle auf einmal, damit keine Lastspitze entsteht. Hier der Abstand dazwischen. Standard: 300 (= 5 Minuten).",
-          "notify_service": "Zum Beispiel notify.mobile_app_iphone_55. Bei Netzausfall und Wiederkehr bekommst du eine Nachricht aufs Handy. Leer lassen = keine Nachricht."
+          "notify_services": "Die Geräte, die Meldungen bekommen sollen, zum Beispiel notify.mobile_app_iphone_55. Die Liste zeigt alle Benachrichtigungsdienste, die Home Assistant kennt (jedes Handy mit der Companion-App hat einen). Du kannst mehrere wählen, zum Beispiel iPhone und iPad. Leer lassen = keine Meldungen aufs Handy. Mit der Taste „Testnachricht senden“ beim Gerät Lastmanager kannst du prüfen, ob es ankommt.",
+          "notify_level": "Wie viel du aufs Handy bekommst. **Nur Fehler:** wenn etwas nicht klappt (Messung fehlt, Gerät lässt sich nicht schalten, Batterie-Funktion abgeschaltet). **Wichtiges** (Standard): zusätzlich Netzausfall und Netzrückkehr sowie ganz abgeschaltete Geräte. **Alle Aktionen:** zusätzlich jedes Drosseln, Batterie-Entladen und jeder Sollwert. **Alles:** zusätzlich die Aktionen im Testbetrieb und jeden Statuswechsel, gut zum Ausprobieren, aber viele Meldungen. Das Protokoll in der Karte ist davon unabhängig."
         }
       },
       "reconfigure": {
@@ -42,7 +44,8 @@
           "outage_delay_s": "Ausfall gilt nach (Sekunden)",
           "restore_delay_s": "Netz muss wieder stabil sein für (Sekunden)",
           "stagger_s": "Abstand zwischen den Freigaben (Sekunden)",
-          "notify_service": "Benachrichtigungsdienst (optional)"
+          "notify_services": "Benachrichtigen auf (optional, mehrere möglich)",
+          "notify_level": "Detailgrad der Meldungen"
         },
         "data_description": {
           "grid_sensor": "Die Entität, die zeigt, wie viel Leistung du gerade aus dem Netz beziehst (Smartmeter, Wechselrichter oder Zähler), in W oder kW. Sie sollte sich alle paar Sekunden aktualisieren. Meldet sie 2 Minuten lang nichts, geht der Lastmanager auf Nummer sicher und drosselt die regelbaren Verbraucher.",
@@ -54,7 +57,8 @@
           "outage_delay_s": "So lange muss der Modus vom Normalwert abweichen, bevor ein Netzausfall angenommen wird. Verhindert Fehlalarme bei kurzem Umschalten. Standard: 10.",
           "restore_delay_s": "So lange muss das Netz wieder da sein, bevor die abgeschalteten Verbraucher freigegeben werden. Standard: 300 (= 5 Minuten).",
           "stagger_s": "Nach einem Ausfall werden die Verbraucher nacheinander eingeschaltet, nicht alle auf einmal, damit keine Lastspitze entsteht. Hier der Abstand dazwischen. Standard: 300 (= 5 Minuten).",
-          "notify_service": "Zum Beispiel notify.mobile_app_iphone_55. Bei Netzausfall und Wiederkehr bekommst du eine Nachricht aufs Handy. Leer lassen = keine Nachricht."
+          "notify_services": "Die Geräte, die Meldungen bekommen sollen, zum Beispiel notify.mobile_app_iphone_55. Die Liste zeigt alle Benachrichtigungsdienste, die Home Assistant kennt (jedes Handy mit der Companion-App hat einen). Du kannst mehrere wählen, zum Beispiel iPhone und iPad. Leer lassen = keine Meldungen aufs Handy. Mit der Taste „Testnachricht senden“ beim Gerät Lastmanager kannst du prüfen, ob es ankommt.",
+          "notify_level": "Wie viel du aufs Handy bekommst. **Nur Fehler:** wenn etwas nicht klappt (Messung fehlt, Gerät lässt sich nicht schalten, Batterie-Funktion abgeschaltet). **Wichtiges** (Standard): zusätzlich Netzausfall und Netzrückkehr sowie ganz abgeschaltete Geräte. **Alle Aktionen:** zusätzlich jedes Drosseln, Batterie-Entladen und jeder Sollwert. **Alles:** zusätzlich die Aktionen im Testbetrieb und jeden Statuswechsel, gut zum Ausprobieren, aber viele Meldungen. Das Protokoll in der Karte ist davon unabhängig."
         }
       }
     },
@@ -437,12 +441,14 @@
             "name": "Name",
             "priority": "Reihenfolge bei Netzrückkehr",
             "setpoint_entity": "Entität des Sollwerts",
+            "power_sensor": "Leistungssensor (optional)",
             "setpoint_outage": "Wert bei Netzausfall"
           },
           "data_description": {
             "name": "Frei wählbar, zum Beispiel „Wallbox Nissan“. Erscheint in Meldungen und im Protokoll.",
             "priority": "Nach einem Netzausfall wird der alte Sollwert gestaffelt wiederhergestellt (zusammen mit den abgeschalteten Verbrauchern). GROSSE Zahl = kommt früher dran. Für die Heizung empfiehlt sich eine hohe Zahl, damit der Komfort schnell zurückkehrt. Die Zahlen sind nur eine Reihenfolge (1 bis 999), ihre Größe selbst ist egal.",
             "setpoint_entity": "Heizung (Luft-Wasser): die Entität der Parallelverschiebung (number). Klima (Luft-Luft): die climate-Entität, deren Solltemperatur geändert wird. Der Lastmanager liest den aktuellen Wert, bevor er ihn ändert.",
+            "power_sensor": "Die Entität mit der aktuellen Leistung der Wärmepumpe in W oder kW. Sie wird auf der Karte angezeigt. Das Peak Shaving greift hier nicht ein, der Wert dient nur der Übersicht.",
             "setpoint_outage": "Dieser Wert wird nur während eines Netzausfalls gesetzt, zum Beispiel Parallelverschiebung −3 (spart Strom, die Heizung läuft aber weiter und das Wasser friert nicht ein) oder Klima-Solltemperatur 27 °C. Kehrt das Netz zurück, kommt der vorherige Wert wieder. Im normalen Betrieb ändert der Lastmanager hier nichts."
           }
         },
@@ -453,12 +459,14 @@
             "name": "Name",
             "priority": "Reihenfolge bei Netzrückkehr",
             "setpoint_entity": "Entität des Sollwerts",
+            "power_sensor": "Leistungssensor (optional)",
             "setpoint_outage": "Wert bei Netzausfall"
           },
           "data_description": {
             "name": "Frei wählbar, zum Beispiel „Wallbox Nissan“. Erscheint in Meldungen und im Protokoll.",
             "priority": "Nach einem Netzausfall wird der alte Sollwert gestaffelt wiederhergestellt (zusammen mit den abgeschalteten Verbrauchern). GROSSE Zahl = kommt früher dran. Für die Heizung empfiehlt sich eine hohe Zahl, damit der Komfort schnell zurückkehrt. Die Zahlen sind nur eine Reihenfolge (1 bis 999), ihre Größe selbst ist egal.",
             "setpoint_entity": "Heizung (Luft-Wasser): die Entität der Parallelverschiebung (number). Klima (Luft-Luft): die climate-Entität, deren Solltemperatur geändert wird. Der Lastmanager liest den aktuellen Wert, bevor er ihn ändert.",
+            "power_sensor": "Die Entität mit der aktuellen Leistung der Wärmepumpe in W oder kW. Sie wird auf der Karte angezeigt. Das Peak Shaving greift hier nicht ein, der Wert dient nur der Übersicht.",
             "setpoint_outage": "Dieser Wert wird nur während eines Netzausfalls gesetzt, zum Beispiel Parallelverschiebung −3 (spart Strom, die Heizung läuft aber weiter und das Wasser friert nicht ein) oder Klima-Solltemperatur 27 °C. Kehrt das Netz zurück, kommt der vorherige Wert wieder. Im normalen Betrieb ändert der Lastmanager hier nichts."
           }
         }
@@ -520,6 +528,11 @@
     "number": {
       "limit": {
         "name": "Leistungsgrenze"
+      }
+    },
+    "button": {
+      "test_notification": {
+        "name": "Testnachricht senden"
       }
     }
   }
