@@ -82,6 +82,13 @@ def _device_schema(kind: str) -> vol.Schema:
             vol.Required("min_off_s", default=300): _num(30, 3600, 30, "s"),
             vol.Required("outage_off", default=True): sel.BooleanSelector(),
         }
+    elif kind == "setpoint":
+        fields |= {
+            vol.Required("setpoint_entity"): _entity(
+                "climate", "number", "input_number"
+            ),
+            vol.Required("setpoint_outage"): _num(-50, 100, 0.1),
+        }
     else:  # appliance
         fields |= {
             vol.Required("switch_entity"): _entity(*SWITCH_DOMAINS),
@@ -170,6 +177,7 @@ class LastmanagerConfigFlow(ConfigFlow, domain=DOMAIN):
             "range": DeviceFlow,
             "switch": DeviceFlow,
             "appliance": DeviceFlow,
+            "setpoint": DeviceFlow,
             "battery": BatteryFlow,
         }
 

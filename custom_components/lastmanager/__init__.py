@@ -102,4 +102,6 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
             await async_execute(hass, cfg, Action(sid, "amps", mem["restore_a"]))
         if mem.get("shed_off"):
             await async_execute(hass, cfg, Action(sid, "on"))
+        if mem.get("saved_value") is not None:
+            await async_execute(hass, cfg, Action(sid, "setpoint", mem["saved_value"]))
     await store.async_remove()

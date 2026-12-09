@@ -136,6 +136,17 @@ Automation). Diese Felder sind nur für Auswahl-Entitäten, bei normalen Schalte
 ohne Wirkung. Haushaltsgeräte werden bei Netzausfall nicht abgeschaltet (nur ihre Sperre
 wird aufgehoben), darum haben sie dort keine Einstellung.
 
+## Wärmepumpen: Sollwert bei Netzausfall (ab 0.6.0)
+
+Unter „Hinzufügen" gibt es den Typ **Wärmepumpe (Sollwert bei Netzausfall)**,
+für die Heizung (number-Entität der Parallelverschiebung) und die Klimaanlage
+(climate-Entität). Im Normalbetrieb ändert der Lastmanager hier **nichts**,
+es gibt keinen Komfortverlust. Bei Netzausfall merkt er sich den aktuellen
+Wert, setzt den von dir festgelegten Ausfallwert (z. B. Parallelverschiebung −3
+oder Klima-Soll 27 °C) und stellt den alten Wert nach der Netzrückkehr
+gestaffelt wieder her. Voraussetzung ist die Netzausfall-Erkennung in den
+Grundeinstellungen.
+
 ## Dashboard-Karte (ab 0.5.0)
 
 Die Integration bringt eine eigene Lovelace-Karte mit. Sie wird automatisch

@@ -7,7 +7,7 @@
  *   entity: sensor.lastmanager_dashboard_daten   (optional, wird sonst gesucht)
  *   title: Lastmanager                       (optional)
  */
-const VERSION = "0.5.2";
+const VERSION = "0.6.0";
 
 const STATUS = {
   start: ["Startet", "info", "Der Lastmanager sammelt die ersten Messwerte."],
@@ -33,6 +33,7 @@ const ICONS = {
   flask: '<path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3"/>',
   car: '<path d="M4 15v-3l2-5h12l2 5v3zM4 15v3M20 15v3"/><circle cx="8" cy="14" r="1"/><circle cx="16" cy="14" r="1"/>',
   plug: '<path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/>',
+  thermo: '<path d="M10 14V5a2 2 0 0 1 4 0v9a4 4 0 1 1-4 0z"/><path d="M12 9v7"/>',
   home: '<path d="M4 11l8-7 8 7M6 10v10h12V10"/>',
 };
 
@@ -359,12 +360,14 @@ class LastmanagerCard extends HTMLElement {
 
   _tiles(a) {
     const toneOf = { ok: "ok", limited: "warn", off: "bad", pending: "info", outage: "bad", battery: "info" };
-    const iconOf = { range: "car", switch: "car", appliance: "plug", battery: "battery" };
+    const iconOf = { range: "car", switch: "car", appliance: "plug", battery: "battery", setpoint: "thermo" };
     return `<div class="tiles">${(a.devices || []).map((d) => {
       const tone = !d.available ? "idle" : toneOf[d.state] || "idle";
       const p = d.kind === "battery"
         ? (d.soc != null ? Math.round(d.soc) + " %" : "–")
-        : fmtW(d.power_w);
+        : d.kind === "setpoint"
+          ? (d.value != null ? String(d.value).replace(".", ",") : "–")
+          : fmtW(d.power_w);
       const extra = d.kind === "battery" && d.power_w != null ? ` · ${fmtW(d.power_w)}` : d.amps != null && d.on ? ` · ${d.amps} A` : "";
       return `<div class="tile ${tone}"><div class="n">${ico(iconOf[d.kind] || "bolt")}<span>${esc(d.name)}</span></div>
         <div class="p">${p}</div><div class="d">${esc(!d.available ? "nicht erreichbar" : d.detail)}${extra}</div></div>`;

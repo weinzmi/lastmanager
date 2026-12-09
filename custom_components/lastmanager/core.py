@@ -19,7 +19,7 @@ SOC_RESUME = 3  # % über Mindest-SoC, bevor wieder entladen wird
 class Device:
     id: str
     name: str
-    kind: str  # "switch" | "range" | "appliance" | "battery"
+    kind: str  # "switch" | "range" | "appliance" | "battery" | "setpoint"
     priority: int
     nominal_w: float = 0
     priority_off: int | None = None  # nur "range"
@@ -39,6 +39,8 @@ class Device:
     volt: float = 51.2
     min_on_s: float = 300
     outage_off: bool = True  # bei Netzausfall abschalten
+    # nur "setpoint" (Heizung/Klima): Sollwert während des Netzausfalls
+    setpoint_outage: float | None = None
 
     @property
     def cap_a(self) -> float:
@@ -59,6 +61,7 @@ class Reading:
     power_w: float | None = None  # Batterie: positiv = Entladen
     soc: float | None = None
     charger_on: bool = False
+    value: float | None = None  # Sollwert (Heizung/Klima)
 
 
 @dataclass
@@ -77,6 +80,7 @@ class Memory:
     charge_w: float = 0
     soc_low: bool = False
     outage: bool = False  # wegen Netzausfall abgeschaltet, wartet auf Freigabe
+    saved_value: float | None = None  # Sollwert vor dem Netzausfall
 
 
 @dataclass
@@ -285,7 +289,8 @@ class Controller:
     ) -> list[Action]:
         self._observe(now, readings)
         if self.outage:
-            return []  # Netzausfall: Peak Shaving pausiert
+            # Peak Shaving pausiert; nicht erreichbare Sollwerte weiter versuchen
+            return self._outage_setpoints(now, readings)
         if pend := self._outage_restore(now, readings):
             return self._guard_battery(readings) + pend
         deficit = grid_w - allowed_w
@@ -563,6 +568,8 @@ class Controller:
                     m.idle_since = None
                     m.changed_at = now
                     actions.append(Action(d.id, "on", None, "Netzausfall"))
+            elif d.kind == "setpoint":
+                actions += self._outage_setpoints(now, readings, d.id)
             elif d.outage_off:
                 if r is None or not r.available or not r.is_on:
                     if m.shed_off:
@@ -584,6 +591,28 @@ class Controller:
                 actions.append(Action(d.id, "off", None, "Netzausfall"))
         return actions
 
+    def _outage_setpoints(
+        self, now: float, readings: dict[str, Reading], only: str | None = None
+    ) -> list[Action]:
+        """Heizung/Klima: Ausfallwert setzen, den bisherigen Wert merken."""
+        actions = []
+        for d in self.devices.values():
+            if d.kind != "setpoint" or d.setpoint_outage is None:
+                continue
+            if only is not None and d.id != only:
+                continue
+            m, r = self.memory[d.id], readings.get(d.id)
+            if m.saved_value is not None:
+                m.outage = True  # Wert ist schon gemerkt, wartet auf die Rückkehr
+                continue
+            if r is None or not r.available or r.value is None:
+                continue  # nicht erreichbar: beim nächsten Durchlauf erneut
+            if r.value == d.setpoint_outage:
+                continue  # schon richtig eingestellt, nichts zurückzusetzen
+            m.saved_value, m.outage, m.changed_at = r.value, True, now
+            actions.append(Action(d.id, "setpoint", d.setpoint_outage, "Netzausfall"))
+        return actions
+
     def _outage_restore(
         self, now: float, readings: dict[str, Reading]
     ) -> list[Action]:
@@ -599,6 +628,13 @@ class Controller:
             if r is None or not r.available:
                 continue
             m.outage = False
+            if d.kind == "setpoint":
+                value, m.saved_value = m.saved_value, None
+                if value is None:
+                    continue
+                self.last_action = now
+                self.next_restore = now + self.stagger_s
+                return [Action(d.id, "setpoint", value, "Netz wieder da")]
             if r.is_on:  # inzwischen von Hand eingeschaltet
                 m.shed_off = False
                 continue
@@ -625,5 +661,7 @@ class Controller:
                 actions.append(Action(did, "amps", m.restore_a, "Freigabe"))
             if m.shed_off:
                 actions.append(Action(did, "on", None, "Freigabe"))
+            if m.saved_value is not None:
+                actions.append(Action(did, "setpoint", m.saved_value, "Freigabe"))
             self.memory[did] = Memory()
         return actions

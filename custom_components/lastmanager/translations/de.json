@@ -427,6 +427,50 @@
         "only_one": "Es ist schon ein Batteriespeicher eingerichtet, mehr als einer ist nicht möglich. Du kannst ihn über sein Menü auf der Integrationsseite ändern.",
         "reconfigure_successful": "Gespeichert"
       }
+    },
+    "setpoint": {
+      "step": {
+        "user": {
+          "title": "Wärmepumpe (Sollwert bei Netzausfall) hinzufügen",
+          "description": "Für Wärmepumpen, deren Sollwert nur bei Netzausfall angepasst werden soll: Heizung (Parallelverschiebung) oder Klima (Solltemperatur).\n\n**Kein Komfortverlust im Normalbetrieb:** Solange das Netz da ist, bleibt der Sollwert unangetastet und diese Geräte zählen nicht für das Peak Shaving. Fällt das Netz aus (Erkennung in den Grundeinstellungen nötig), merkt sich der Lastmanager den aktuellen Wert, setzt den Ausfallwert und stellt den alten Wert nach der Rückkehr gestaffelt wieder her. Ein von Hand während des Ausfalls geänderter Wert wird dabei überschrieben.",
+          "data": {
+            "name": "Name",
+            "priority": "Reihenfolge bei Netzrückkehr",
+            "setpoint_entity": "Entität des Sollwerts",
+            "setpoint_outage": "Wert bei Netzausfall"
+          },
+          "data_description": {
+            "name": "Frei wählbar, zum Beispiel „Wallbox Nissan“. Erscheint in Meldungen und im Protokoll.",
+            "priority": "Nach einem Netzausfall wird der alte Sollwert gestaffelt wiederhergestellt (zusammen mit den abgeschalteten Verbrauchern). GROSSE Zahl = kommt früher dran. Für die Heizung empfiehlt sich eine hohe Zahl, damit der Komfort schnell zurückkehrt. Die Zahlen sind nur eine Reihenfolge (1 bis 999), ihre Größe selbst ist egal.",
+            "setpoint_entity": "Heizung (Luft-Wasser): die Entität der Parallelverschiebung (number). Klima (Luft-Luft): die climate-Entität, deren Solltemperatur geändert wird. Der Lastmanager liest den aktuellen Wert, bevor er ihn ändert.",
+            "setpoint_outage": "Dieser Wert wird nur während eines Netzausfalls gesetzt, zum Beispiel Parallelverschiebung −3 (spart Strom, die Heizung läuft aber weiter und das Wasser friert nicht ein) oder Klima-Solltemperatur 27 °C. Kehrt das Netz zurück, kommt der vorherige Wert wieder. Im normalen Betrieb ändert der Lastmanager hier nichts."
+          }
+        },
+        "reconfigure": {
+          "title": "Wärmepumpe (Sollwert bei Netzausfall) ändern",
+          "description": "Für Wärmepumpen, deren Sollwert nur bei Netzausfall angepasst werden soll: Heizung (Parallelverschiebung) oder Klima (Solltemperatur).\n\n**Kein Komfortverlust im Normalbetrieb:** Solange das Netz da ist, bleibt der Sollwert unangetastet und diese Geräte zählen nicht für das Peak Shaving. Fällt das Netz aus (Erkennung in den Grundeinstellungen nötig), merkt sich der Lastmanager den aktuellen Wert, setzt den Ausfallwert und stellt den alten Wert nach der Rückkehr gestaffelt wieder her. Ein von Hand während des Ausfalls geänderter Wert wird dabei überschrieben.",
+          "data": {
+            "name": "Name",
+            "priority": "Reihenfolge bei Netzrückkehr",
+            "setpoint_entity": "Entität des Sollwerts",
+            "setpoint_outage": "Wert bei Netzausfall"
+          },
+          "data_description": {
+            "name": "Frei wählbar, zum Beispiel „Wallbox Nissan“. Erscheint in Meldungen und im Protokoll.",
+            "priority": "Nach einem Netzausfall wird der alte Sollwert gestaffelt wiederhergestellt (zusammen mit den abgeschalteten Verbrauchern). GROSSE Zahl = kommt früher dran. Für die Heizung empfiehlt sich eine hohe Zahl, damit der Komfort schnell zurückkehrt. Die Zahlen sind nur eine Reihenfolge (1 bis 999), ihre Größe selbst ist egal.",
+            "setpoint_entity": "Heizung (Luft-Wasser): die Entität der Parallelverschiebung (number). Klima (Luft-Luft): die climate-Entität, deren Solltemperatur geändert wird. Der Lastmanager liest den aktuellen Wert, bevor er ihn ändert.",
+            "setpoint_outage": "Dieser Wert wird nur während eines Netzausfalls gesetzt, zum Beispiel Parallelverschiebung −3 (spart Strom, die Heizung läuft aber weiter und das Wasser friert nicht ein) oder Klima-Solltemperatur 27 °C. Kehrt das Netz zurück, kommt der vorherige Wert wieder. Im normalen Betrieb ändert der Lastmanager hier nichts."
+          }
+        }
+      },
+      "error": {
+        "min_max": "Der Minimalstrom ist größer als der Maximalstrom."
+      },
+      "initiate_flow": {
+        "user": "Wärmepumpe (Sollwert bei Netzausfall) hinzufügen",
+        "reconfigure": "Wärmepumpe (Sollwert bei Netzausfall) ändern"
+      },
+      "entry_type": "Wärmepumpe: Sollwert bei Netzausfall"
     }
   },
   "entity": {

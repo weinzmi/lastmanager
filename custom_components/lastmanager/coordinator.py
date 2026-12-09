@@ -70,6 +70,17 @@ async def async_execute(
                 hass, cfg, snapshot, action.cmd == "charge_on"
             )
         return
+    if action.cmd == "setpoint":
+        entity = cfg["setpoint_entity"]
+        domain = entity.split(".")[0]
+        if domain == "climate":
+            service, data = "set_temperature", {"temperature": action.value}
+        else:
+            service, data = "set_value", {"value": action.value}
+        await hass.services.async_call(
+            domain, service, {"entity_id": entity, **data}, blocking=True
+        )
+        return
     if action.cmd == "amps":
         entity = cfg["amps_entity"]
         domain = entity.split(".")[0]
@@ -189,6 +200,10 @@ class Manager:
                 await self._safe_execute(cfg, Action(sid, "amps", mem.restore_a))
             if mem.shed_off:
                 await self._safe_execute(cfg, Action(sid, "on"))
+            if mem.saved_value is not None:
+                await self._safe_execute(
+                    cfg, Action(sid, "setpoint", mem.saved_value)
+                )
         self.controller = Controller(devices, memory)
         self.controller.use_battery = self.use_battery
         self.controller.outage = saved.get("outage", False)
@@ -311,9 +326,26 @@ class Manager:
             reading.available = False
         return reading
 
+    def _setpoint_reading(self, cfg: dict) -> Reading:
+        entity = cfg["setpoint_entity"]
+        state = self.hass.states.get(entity)
+        reading = Reading()
+        try:
+            raw = (
+                state.attributes.get("temperature")
+                if entity.startswith("climate.")
+                else state.state
+            )
+            reading.value = float(raw)
+        except (AttributeError, TypeError, ValueError):
+            reading.available = False
+        return reading
+
     def _reading(self, cfg: dict) -> Reading:
         if "soc_entity" in cfg:
             return self._battery_reading(cfg)
+        if "setpoint_entity" in cfg:
+            return self._setpoint_reading(cfg)
         reading = Reading(power_w=self._power(cfg.get("power_sensor")))
         if entity := cfg.get("switch_entity"):
             state = self.hass.states.get(entity)
@@ -408,7 +440,9 @@ class Manager:
                     "charge_off": "Netzladen aus",
                     "charge_on": "Netzladen wieder ein",
                 }[action.cmd]
-            if action.value is not None:
+            if action.cmd == "setpoint":
+                text = f"{cfg['name']}: Sollwert {action.value:g}"
+            elif action.value is not None:
                 text += f" {action.value:g} A"
             text += f" ({action.reason})"
             if dry:
@@ -583,7 +617,16 @@ class Manager:
         for sid, cfg in self.configs.items():
             dev, mem = c.devices[sid], c.memory[sid]
             r = self._reading(cfg)
-            if mem.outage:
+            if dev.kind == "setpoint":
+                if mem.saved_value is not None:
+                    state = "limited"
+                    detail = (
+                        f"Ausfallwert {dev.setpoint_outage:g}, "
+                        f"danach wieder {mem.saved_value:g}"
+                    )
+                else:
+                    state, detail = "ok", "normal"
+            elif mem.outage:
                 state, detail = "outage", "wartet auf Freigabe nach Netzausfall"
             elif mem.shed_off:
                 state, detail = "off", "vom Regler abgeschaltet"
@@ -598,7 +641,7 @@ class Manager:
                 state, detail = "limited", "Netzladen pausiert"
             else:
                 state, detail = "ok", "läuft normal" if r.is_on else "aus"
-            if dev.kind == "battery":
+            if dev.kind in ("battery", "setpoint"):
                 power = r.power_w
             else:
                 power = r.power_w if r.is_on else 0
@@ -613,6 +656,7 @@ class Manager:
                     "power_w": None if power is None else round(power),
                     "amps": r.amps,
                     "soc": r.soc,
+                    "value": r.value,
                     "on": bool(r.is_on),
                     "available": r.available,
                 }
@@ -746,6 +790,7 @@ class Manager:
                 or m.restore_a is not None
                 or m.bat_a is not None
                 or m.charge_stopped
+                or m.saved_value is not None
             )
         ]
 
