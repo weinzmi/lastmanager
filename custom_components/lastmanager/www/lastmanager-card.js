@@ -7,7 +7,7 @@
  *   entity: sensor.lastmanager_dashboard_daten   (optional, wird sonst gesucht)
  *   title: Lastmanager                       (optional)
  */
-const VERSION = "0.5.0";
+const VERSION = "0.5.2";
 
 const STATUS = {
   start: ["Startet", "info", "Der Lastmanager sammelt die ersten Messwerte."],

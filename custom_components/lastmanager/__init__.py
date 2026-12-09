@@ -25,7 +25,12 @@ async def _ensure_resource(hass: HomeAssistant, url: str) -> None:
 
         data = hass.data.get(LOVELACE_DATA)
         if data is None or data.resource_mode != "storage":
-            return  # YAML-Modus: Ressource bitte selbst eintragen (siehe README)
+            # YAML-Modus: Ressource bitte selbst eintragen (siehe README)
+            _LOGGER.warning(
+                "Lastmanager-Karte: Bitte %s als JavaScript-Modul unter resources eintragen",
+                CARD_URL,
+            )
+            return
         res = data.resources
         await res._async_ensure_loaded()
         for item in res.async_items():
@@ -43,24 +48,15 @@ async def _register_card(hass: HomeAssistant) -> None:
     if hass.data.get(CARD_KEY) or getattr(hass, "http", None) is None:
         return
     try:
-        from homeassistant.components.frontend import add_extra_js_url
-
         card = Path(__file__).parent / "www" / "lastmanager-card.js"
         await hass.http.async_register_static_paths(
             [StaticPathConfig(CARD_URL, str(card), False)]
         )
         url = f"{CARD_URL}?v={int(card.stat().st_mtime)}"
         hass.data[CARD_KEY] = True
-        if "frontend" in hass.config.components:
-            add_extra_js_url(hass, url)
-        else:  # Frontend startet erst später
-            async def _later(hass_: HomeAssistant, _component: str) -> None:
-                add_extra_js_url(hass_, url)
-
-            async_when_setup(hass, "frontend", _later)
-        # Zusätzlich als Dashboard-Ressource eintragen: Diese wird vor den Karten
-        # geladen. Nur als Extra-Skript kann die Karte auf langsamen Geräten
-        # (Smartphone) zu spät kommen -> "Fehlerhafte Konfiguration".
+        # Als Dashboard-Ressource laden (nicht als Extra-Skript): Das Frontend
+        # führt Extra-Skripte so früh aus, dass die Karte dort nicht in die
+        # Elementverwaltung der Dashboards gelangt ("Custom element not found").
         async_when_setup(hass, "lovelace", lambda h, _c: _ensure_resource(h, url))
     except Exception:  # Karte ist optional, die Regelung darf nie daran scheitern
         _LOGGER.warning("Lastmanager-Karte konnte nicht registriert werden", exc_info=True)
